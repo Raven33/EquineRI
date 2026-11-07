@@ -44,8 +44,9 @@ RI::cmdDraw(cmd, 3);
 - **D3D12**: the slots are `register(b<slot>, space998)`, and RI adds one root CBV per slot to
   the root signature, after the root constants.
 
-On RADV, a pushed constant buffer reads as fast as a heap-indexed one. A bind costs about
-120 ns more on the CPU than writing a heap index (`docs/measurements/constant_buffers/`).
+On NVIDIA, AMD and RADV, a pushed constant buffer reads as fast as a heap-indexed one. A bind
+costs 16 to 120 ns more on the CPU than writing a heap index, depending on the driver
+(`docs/measurements/constant_buffers/`).
 
 ## Rules and errors
 
