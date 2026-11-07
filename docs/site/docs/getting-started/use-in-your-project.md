@@ -88,8 +88,8 @@ RI uses Agility SDK 1.619.6 unless your project picks one. Set both variables be
 `add_subdirectory`:
 
 ```cmake
-set(EQUINE_AGILITY_SDK_VERSION "1.715.1-preview")
-set(EQUINE_AGILITY_SDK_SHA256 "7c0fd2eba933a3f57426eb8510225ddcb2f41ef929eaaf1fec6e2894c6c22bde")
+set(EQUINE_AGILITY_SDK_VERSION "1.722.0-preview")
+set(EQUINE_AGILITY_SDK_SHA256 "bf9915dbb39f7c97018d42b36e65469f11c864b805e3bc9a773eba364208cdc3")
 add_subdirectory(external/EquineRI)
 ```
 

@@ -42,8 +42,8 @@
       "description": "clangcl-debug against the Agility SDK preview (P110). The preview runtime needs Windows Developer Mode.",
       "inherits": "clangcl-debug",
       "cacheVariables": {
-        "EQUINE_AGILITY_SDK_VERSION": "1.715.1-preview",
-        "EQUINE_AGILITY_SDK_SHA256": "7c0fd2eba933a3f57426eb8510225ddcb2f41ef929eaaf1fec6e2894c6c22bde"
+        "EQUINE_AGILITY_SDK_VERSION": "1.722.0-preview",
+        "EQUINE_AGILITY_SDK_SHA256": "bf9915dbb39f7c97018d42b36e65469f11c864b805e3bc9a773eba364208cdc3"
       }
     },
     {

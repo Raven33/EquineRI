@@ -38,8 +38,8 @@ Open, in order:
    is not compiled yet. `cmdWriteSmallData` (at most 64 bytes, `vkCmdUpdateBuffer` /
    `WriteBufferImmediate`); `cmdClearBuffer` takes a range (P107 (5)); `cmdSetRootData` now takes `std::span<const std::byte>`; the typed
    forms are `RI/Helpers/TypedCommands.hpp`, constrained by concepts; `kMaxRootDataSize` = 256
-   caps Vulkan's limit. Windows to check: that `WriteBufferImmediate` is synchronized by
-   `Stage::eCopy` under enhanced barriers (GPU-based validation), and `compute.clear_large_buffer`
+   caps Vulkan's limit. Checked on Windows (P110 (5)): `WriteBufferImmediate` is synchronized by
+   `Stage::eCopy` on retail 1.619.6 and 1.722.0-preview, not on 1.715.1-preview with AMD, and `compute.clear_large_buffer`
    (the D3D12 clear in pieces, `7474999`). The sample-port repo must move to the new
    `cmdSetRootData` (`RI::Helpers::cmdSetRootData`, or `std::as_bytes` on core).
 1. **The missing graphics features are in** (P102: cube and 3D textures, depth bias and clamp,

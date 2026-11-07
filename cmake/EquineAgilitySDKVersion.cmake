@@ -3,7 +3,7 @@
 # RI pins a retail package. A parent project picks its own by setting both
 # variables before add_subdirectory (or as cache variables):
 #
-#   EQUINE_AGILITY_SDK_VERSION   - NuGet package version, e.g. 1.715.1-preview
+#   EQUINE_AGILITY_SDK_VERSION   - NuGet package version, e.g. 1.722.0-preview
 #   EQUINE_AGILITY_SDK_SHA256    - SHA-256 of that .nupkg
 #
 # Provides EQUINE_AGILITY_SDK_PREVIEW (0 or 1): whether the package is a preview.
