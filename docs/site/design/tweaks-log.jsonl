@@ -1,0 +1,162 @@
+{"time": "2026-11-09T19:25:36", "page": "/", "changes": [{"what": "color dark --md-primary-fg-color", "from": null, "to": "#656c95"}]}
+{"time": "2026-11-09T19:25:42", "page": "/", "changes": [{"what": "color dark --md-typeset-a-color", "from": null, "to": "#3b7df7"}]}
+{"time": "2026-11-09T19:25:58", "page": "/", "changes": [{"what": "font --md-text-font", "from": null, "to": "aleo"}]}
+{"time": "2026-11-09T19:26:06", "page": "/", "changes": [{"what": "font --md-code-font", "from": null, "to": "consolas"}]}
+{"time": "2026-11-09T19:26:40", "page": "/", "changes": [{"what": "color dark --md-primary-fg-color", "from": "#656c95", "to": null}]}
+{"time": "2026-11-09T19:26:41", "page": "/", "changes": [{"what": "color dark --md-typeset-a-color", "from": "#3b7df7", "to": null}]}
+{"time": "2026-11-09T19:26:43", "page": "/", "changes": [{"what": "font --md-text-font", "from": "aleo", "to": null}]}
+{"time": "2026-11-09T19:26:44", "page": "/", "changes": [{"what": "font --md-code-font", "from": "consolas", "to": null}]}
+{"time": "2026-11-09T19:29:17", "page": "/", "changes": [{"what": "font --md-text-font", "from": null, "to": "aleo"}]}
+{"time": "2026-11-09T19:29:33", "page": "/", "changes": [{"what": "font --md-text-font", "from": "aleo", "to": null}]}
+{"time": "2026-11-09T19:29:47", "page": "/", "changes": [{"what": "font --md-text-font", "from": null, "to": "aleo"}]}
+{"time": "2026-11-09T19:30:09", "page": "/", "changes": [{"what": "font --md-code-font", "from": null, "to": "aleo"}]}
+{"time": "2026-11-09T19:30:14", "page": "/", "changes": [{"what": "font --md-code-font", "from": "aleo", "to": null}]}
+{"time": "2026-11-09T19:30:45", "page": "/", "changes": [{"what": "style .md-header__topic|font-family", "from": null, "to": "aleo"}]}
+{"time": "2026-11-09T19:30:59", "page": "/", "changes": [{"what": "style .md-header__topic|font-weight", "from": null, "to": "300"}]}
+{"time": "2026-11-09T19:31:15", "page": "/", "changes": [{"what": "style .md-header__topic|font-weight", "from": "300", "to": "700"}]}
+{"time": "2026-11-09T19:32:01", "page": "/", "changes": [{"what": "font --md-text-font", "from": "aleo", "to": "Aleo"}]}
+{"time": "2026-11-09T19:34:58", "page": "/", "changes": [{"what": "style .md-content .md-typeset|font-weight", "from": null, "to": "300"}]}
+{"time": "2026-11-09T19:35:02", "page": "/", "changes": [{"what": "style .md-content .md-typeset|font-weight", "from": "300", "to": "400"}]}
+{"time": "2026-11-09T19:35:09", "page": "/", "changes": [{"what": "style .md-content .md-typeset|line-height", "from": null, "to": "1.65"}]}
+{"time": "2026-11-09T19:35:12", "page": "/", "changes": [{"what": "style .md-content .md-typeset|line-height", "from": "1.65", "to": "1.5"}]}
+{"time": "2026-11-09T19:35:13", "page": "/", "changes": [{"what": "style .md-content .md-typeset|line-height", "from": "1.5", "to": "1.45"}]}
+{"time": "2026-11-09T19:35:15", "page": "/", "changes": [{"what": "style .md-content .md-typeset|line-height", "from": "1.45", "to": "1.5"}]}
+{"time": "2026-11-09T19:35:18", "page": "/", "changes": [{"what": "style .md-content .md-typeset|letter-spacing", "from": null, "to": "0.01em"}]}
+{"time": "2026-11-09T19:35:20", "page": "/", "changes": [{"what": "style .md-content .md-typeset|letter-spacing", "from": "0.01em", "to": "0.03em"}]}
+{"time": "2026-11-09T19:35:22", "page": "/", "changes": [{"what": "style .md-content .md-typeset|letter-spacing", "from": "0.03em", "to": "0.01em"}]}
+{"time": "2026-11-09T19:37:04", "page": "/", "changes": [{"what": "style .md-typeset h1|font-size", "from": null, "to": "45px"}]}
+{"time": "2026-11-09T19:37:21", "page": "/", "changes": [{"what": "style .md-typeset h1|font-size", "from": "45px", "to": "48px"}]}
+{"time": "2026-11-09T19:37:24", "page": "/", "changes": [{"what": "style .md-typeset h1|font-size", "from": "48px", "to": "60px"}]}
+{"time": "2026-11-09T19:37:33", "page": "/", "changes": [{"what": "style .md-typeset h1|font-weight", "from": null, "to": "200"}]}
+{"time": "2026-11-09T19:37:37", "page": "/", "changes": [{"what": "style .md-typeset h1|font-size", "from": "60px", "to": "80px"}]}
+{"time": "2026-11-09T19:37:44", "page": "/", "changes": [{"what": "style .md-content .md-typeset|font-weight", "from": "400", "to": "300"}]}
+{"time": "2026-11-09T19:37:48", "page": "/", "changes": [{"what": "style .md-typeset h1|font-size", "from": "80px", "to": "8px"}]}
+{"time": "2026-11-09T19:37:51", "page": "/", "changes": [{"what": "style .md-content .md-typeset|font-weight", "from": "300", "to": null}]}
+{"time": "2026-11-09T19:37:58", "page": "/", "changes": [{"what": "style .md-typeset h1|font-size", "from": "8px", "to": "60px"}]}
+{"time": "2026-11-09T19:38:45", "page": "/", "changes": [{"what": "style .md-typeset h2|font-size", "from": null, "to": "50px"}]}
+{"time": "2026-11-09T19:39:01", "page": "/", "changes": [{"what": "style .md-typeset h2|font-size", "from": "50px", "to": "30px"}, {"what": "style .md-typeset h2|line-height", "from": null, "to": "1.4"}]}
+{"time": "2026-11-09T19:39:02", "page": "/", "changes": [{"what": "style .md-typeset h2|line-height", "from": "1.4", "to": "1.35"}]}
+{"time": "2026-11-09T19:39:30", "page": "/", "changes": [{"what": "style .md-typeset h1|font-weight", "from": "200", "to": "1000"}]}
+{"time": "2026-11-09T19:39:31", "page": "/", "changes": [{"what": "style .md-typeset h1|font-weight", "from": "1000", "to": "1"}]}
+{"time": "2026-11-09T19:39:32", "page": "/", "changes": [{"what": "style .md-typeset h1|font-weight", "from": "1", "to": "191"}]}
+{"time": "2026-11-09T19:39:34", "page": "/", "changes": [{"what": "style .md-typeset h1|font-weight", "from": "191", "to": "280"}]}
+{"time": "2026-11-09T19:39:36", "page": "/", "changes": [{"what": "style .md-typeset h1|font-weight", "from": "280", "to": "236"}]}
+{"time": "2026-11-09T19:39:39", "page": "/", "changes": [{"what": "style .md-typeset h1|font-weight", "from": "236", "to": "297"}]}
+{"time": "2026-11-09T19:39:40", "page": "/", "changes": [{"what": "style .md-typeset h1|font-weight", "from": "297", "to": "304"}]}
+{"time": "2026-11-09T19:39:42", "page": "/", "changes": [{"what": "style .md-typeset h1|font-weight", "from": "304", "to": "296"}]}
+{"time": "2026-11-09T19:40:15", "page": "/", "changes": [{"what": "style .md-typeset h1|margin-bottom", "from": null, "to": "0px"}]}
+{"time": "2026-11-09T19:40:32", "page": "/", "changes": [{"what": "style .md-typeset h1|margin-bottom", "from": "0px", "to": null}]}
+{"time": "2026-11-09T19:40:38", "page": "/", "changes": [{"what": "style .md-typeset h1|margin-bottom", "from": null, "to": "0px"}]}
+{"time": "2026-11-09T19:40:43", "page": "/", "changes": [{"what": "style .md-typeset h1|margin-bottom", "from": "0px", "to": "1px"}]}
+{"time": "2026-11-09T19:40:45", "page": "/", "changes": [{"what": "style .md-typeset h1|margin-bottom", "from": "1px", "to": "16px"}]}
+{"time": "2026-11-09T19:44:13", "page": "/", "changes": [{"what": "style .md-sidebar--primary .md-nav__link|font-family", "from": null, "to": "Actor"}]}
+{"time": "2026-11-09T19:44:26", "page": "/", "changes": [{"what": "style .md-sidebar--primary .md-nav__link|font-weight", "from": null, "to": "535"}]}
+{"time": "2026-11-09T19:44:27", "page": "/", "changes": [{"what": "style .md-sidebar--primary .md-nav__link|font-weight", "from": "535", "to": "636"}]}
+{"time": "2026-11-09T19:44:31", "page": "/", "changes": [{"what": "style .md-sidebar--primary .md-nav__link|font-weight", "from": "636", "to": "628"}]}
+{"time": "2026-11-09T19:44:41", "page": "/", "changes": [{"what": "style light .md-sidebar--primary .md-nav__link|color", "from": null, "to": "#cecece"}]}
+{"time": "2026-11-09T19:44:44", "page": "/", "changes": [{"what": "style light .md-sidebar--primary .md-nav__link|color", "from": "#cecece", "to": "#ffffff"}]}
+{"time": "2026-11-09T19:44:44", "page": "/", "changes": [{"what": "style light .md-sidebar--primary .md-nav__link|color", "from": "#ffffff", "to": "#fffafa"}]}
+{"time": "2026-11-09T19:44:59", "page": "/", "changes": [{"what": "color light --equine-nav-bg-color", "from": null, "to": "#606162"}]}
+{"time": "2026-11-09T19:45:01", "page": "/", "changes": [{"what": "color light --equine-nav-bg-color", "from": "#606162", "to": "#4f5863"}]}
+{"time": "2026-11-09T19:45:04", "page": "/", "changes": [{"what": "color light --equine-nav-bg-color", "from": "#4f5863", "to": "#485360"}]}
+{"time": "2026-11-09T19:45:07", "page": "/", "changes": [{"what": "color light --equine-nav-bg-color", "from": "#485360", "to": "#414b58"}]}
+{"time": "2026-11-09T19:45:07", "page": "/", "changes": [{"what": "color light --equine-nav-bg-color", "from": "#414b58", "to": "#404954"}]}
+{"time": "2026-11-09T19:45:08", "page": "/", "changes": [{"what": "color light --equine-nav-bg-color", "from": "#404954", "to": "#3f4650"}]}
+{"time": "2026-11-09T19:48:53", "page": "/index.html", "changes": [{"what": "custom style s1ecw6lj", "from": null, "to": "test"}, {"what": "passage mxvn5qrx page", "from": null, "to": "/index.html"}, {"what": "passage mxvn5qrx prefix", "from": null, "to": "                  \n\n\n\nEquineRI\u00b6\n"}, {"what": "passage mxvn5qrx quote", "from": null, "to": "EquineRI is a research rendering interface over Vulkan and Direct3D 12, written in\nC++20, with HLSL as the shading language. Its purpose is research velocity: sending work to\nthe GPU should be trivial, while you keep roughly 90% of the control a native API gives you\n(P1)."}, {"what": "passage mxvn5qrx style", "from": null, "to": "s1ecw6lj"}, {"what": "passage mxvn5qrx suffix", "from": null, "to": "\n\nStatus\nThe design phase is fin"}]}
+{"time": "2026-11-09T19:48:57", "page": "/index.html", "changes": [{"what": "style .equine-style-s1ecw6lj|font-weight", "from": null, "to": "953"}]}
+{"time": "2026-11-09T19:49:14", "page": "/index.html", "changes": [{"what": "custom style s1ecw6lj", "from": "test", "to": null}, {"what": "passage mxvn5qrx page", "from": "/index.html", "to": null}, {"what": "passage mxvn5qrx prefix", "from": "                  \n\n\n\nEquineRI\u00b6\n", "to": null}, {"what": "passage mxvn5qrx quote", "from": "EquineRI is a research rendering interface over Vulkan and Direct3D 12, written in\nC++20, with HLSL as the shading language. Its purpose is research velocity: sending work to\nthe GPU should be trivial, while you keep roughly 90% of the control a native API gives you\n(P1).", "to": null}, {"what": "passage mxvn5qrx style", "from": "s1ecw6lj", "to": null}, {"what": "passage mxvn5qrx suffix", "from": "\n\nStatus\nThe design phase is fin", "to": null}, {"what": "style .equine-style-s1ecw6lj|font-weight", "from": "953", "to": null}]}
+{"time": "2026-11-09T19:49:24", "page": "/index.html", "changes": [{"what": "custom style s5qkq6cy", "from": null, "to": "test"}, {"what": "passage mzvygyxq page", "from": null, "to": "/index.html"}, {"what": "passage mzvygyxq prefix", "from": null, "to": "                  \n\n\n\nEquineRI\u00b6\n"}, {"what": "passage mzvygyxq quote", "from": null, "to": "EquineRI is a research rendering interface over Vulkan and Direct3D 12, written in\nC++20, with HLSL as the shading language. Its purpose is research velocity: sending work to\nthe GPU should be trivial, while you keep roughly 90% of the control a native API gives you\n(P1)."}, {"what": "passage mzvygyxq style", "from": null, "to": "s5qkq6cy"}, {"what": "passage mzvygyxq suffix", "from": null, "to": "\n\nStatus\nThe design phase is fin"}]}
+{"time": "2026-11-09T19:49:29", "page": "/index.html", "changes": [{"what": "style light .equine-style-s5qkq6cy|color", "from": null, "to": "#ff0f0f"}]}
+{"time": "2026-11-09T19:49:35", "page": "/index.html", "changes": [{"what": "passage mqt1tzxg page", "from": null, "to": "/index.html"}, {"what": "passage mqt1tzxg prefix", "from": null, "to": ".).\n\nAlso a teaching resource\u00b6\nM"}, {"what": "passage mqt1tzxg quote", "from": null, "to": "ost reference pages show the RI code next to a canonical native version in Vulkan and\nin D3D12: how you would do the same thing in your own renderer. If you learned on EquineRI\nand want to write y"}, {"what": "passage mqt1tzxg style", "from": null, "to": "s5qkq6cy"}, {"what": "passage mqt1tzxg suffix", "from": null, "to": "our own Vulkan or D3D12 toy rend"}]}
+{"time": "2026-11-09T19:49:38", "page": "/index.html", "changes": [{"what": "custom style s5qkq6cy", "from": "test", "to": null}, {"what": "passage mqt1tzxg page", "from": "/index.html", "to": null}, {"what": "passage mqt1tzxg prefix", "from": ".).\n\nAlso a teaching resource\u00b6\nM", "to": null}, {"what": "passage mqt1tzxg quote", "from": "ost reference pages show the RI code next to a canonical native version in Vulkan and\nin D3D12: how you would do the same thing in your own renderer. If you learned on EquineRI\nand want to write y", "to": null}, {"what": "passage mqt1tzxg style", "from": "s5qkq6cy", "to": null}, {"what": "passage mqt1tzxg suffix", "from": "our own Vulkan or D3D12 toy rend", "to": null}, {"what": "passage mzvygyxq page", "from": "/index.html", "to": null}, {"what": "passage mzvygyxq prefix", "from": "                  \n\n\n\nEquineRI\u00b6\n", "to": null}, {"what": "passage mzvygyxq quote", "from": "EquineRI is a research rendering interface over Vulkan and Direct3D 12, written in\nC++20, with HLSL as the shading language. Its purpose is research velocity: sending work to\nthe GPU should be trivial, while you keep roughly 90% of the control a native API gives you\n(P1).", "to": null}, {"what": "passage mzvygyxq style", "from": "s5qkq6cy", "to": null}, {"what": "passage mzvygyxq suffix", "from": "\n\nStatus\nThe design phase is fin", "to": null}, {"what": "style light .equine-style-s5qkq6cy|color", "from": "#ff0f0f", "to": null}]}
+{"time": "2026-11-09T19:51:50", "page": "/index.html", "changes": [{"what": "custom style suxkj466", "from": null, "to": "chapo"}, {"what": "passage mc3xtplu page", "from": null, "to": "/index.html"}, {"what": "passage mc3xtplu prefix", "from": null, "to": "                  \n\n\n\nEquineRI\u00b6\n"}, {"what": "passage mc3xtplu quote", "from": null, "to": "EquineRI is a research rendering interface over Vulkan and Direct3D 12, written in\nC++20, with HLSL as the shading language. Its purpose is research velocity: sending work to\nthe GPU should be trivial, while you keep roughly 90% of the control a native API gives you\n(P1)."}, {"what": "passage mc3xtplu style", "from": null, "to": "suxkj466"}, {"what": "passage mc3xtplu suffix", "from": null, "to": "\n\nStatus\nThe design phase is fin"}]}
+{"time": "2026-11-09T19:52:20", "page": "/index.html", "changes": [{"what": "style .equine-style-suxkj466|font-weight", "from": null, "to": "400"}]}
+{"time": "2026-11-09T19:52:21", "page": "/index.html", "changes": [{"what": "style .equine-style-suxkj466|font-weight", "from": "400", "to": null}]}
+{"time": "2026-11-09T19:53:25", "page": "/index.html", "changes": [{"what": "style .md-typeset .admonition, .md-typeset details|border-radius", "from": null, "to": "-2px"}]}
+{"time": "2026-11-09T19:53:27", "page": "/index.html", "changes": [{"what": "style .md-typeset .admonition, .md-typeset details|border-radius", "from": "-2px", "to": "4px"}]}
+{"time": "2026-11-09T19:54:17", "page": "/index.html", "changes": [{"what": "style .md-sidebar--primary .md-nav__item--section > .md-nav__link|font-weight", "from": null, "to": "956"}]}
+{"time": "2026-11-09T19:54:19", "page": "/index.html", "changes": [{"what": "style .md-sidebar--primary .md-nav__item--section > .md-nav__link|font-weight", "from": "956", "to": "750"}]}
+{"time": "2026-11-09T19:54:27", "page": "/index.html", "changes": [{"what": "style .md-sidebar--primary .md-nav__item--section > .md-nav__link|font-weight", "from": "750", "to": "1"}]}
+{"time": "2026-11-09T19:54:28", "page": "/index.html", "changes": [{"what": "style .md-sidebar--primary .md-nav__item--section > .md-nav__link|font-weight", "from": "1", "to": "1000"}]}
+{"time": "2026-11-09T19:54:30", "page": "/index.html", "changes": [{"what": "style .md-sidebar--primary .md-nav__item--section > .md-nav__link|font-weight", "from": "1000", "to": "1"}]}
+{"time": "2026-11-09T19:54:31", "page": "/index.html", "changes": [{"what": "style .md-sidebar--primary .md-nav__item--section > .md-nav__link|font-weight", "from": "1", "to": "1000"}]}
+{"time": "2026-11-09T19:54:33", "page": "/index.html", "changes": [{"what": "style .md-sidebar--primary .md-nav__item--section > .md-nav__link|font-weight", "from": "1000", "to": "1"}]}
+{"time": "2026-11-09T19:54:34", "page": "/index.html", "changes": [{"what": "style .md-sidebar--primary .md-nav__item--section > .md-nav__link|font-weight", "from": "1", "to": "936"}]}
+{"time": "2026-11-09T19:54:35", "page": "/index.html", "changes": [{"what": "style .md-sidebar--primary .md-nav__item--section > .md-nav__link|font-weight", "from": "936", "to": "572"}]}
+{"time": "2026-11-09T19:54:37", "page": "/index.html", "changes": [{"what": "style .md-sidebar--primary .md-nav__item--section > .md-nav__link|font-weight", "from": "572", "to": "569"}]}
+{"time": "2026-11-09T19:54:39", "page": "/index.html", "changes": [{"what": "style .md-sidebar--primary .md-nav__item--section > .md-nav__link|font-weight", "from": "569", "to": "681"}]}
+{"time": "2026-11-09T19:54:41", "page": "/index.html", "changes": [{"what": "style .md-sidebar--primary .md-nav__item--section > .md-nav__link|font-style", "from": null, "to": "italic"}]}
+{"time": "2026-11-09T19:54:46", "page": "/index.html", "changes": [{"what": "style .md-sidebar--primary .md-nav__item--section > .md-nav__link|font-style", "from": "italic", "to": "normal"}]}
+{"time": "2026-11-09T19:55:01", "page": "/index.html", "changes": [{"what": "style .md-sidebar--primary .md-nav__item--section > .md-nav__link|font-size", "from": null, "to": "20px"}]}
+{"time": "2026-11-09T19:55:16", "page": "/index.html", "changes": [{"what": "style .md-sidebar--primary .md-nav__item--section > .md-nav__link|font-weight", "from": "681", "to": "1000"}]}
+{"time": "2026-11-09T19:55:21", "page": "/index.html", "changes": [{"what": "style .md-sidebar--primary .md-nav__item--section > .md-nav__link|font-size", "from": "20px", "to": "25px"}]}
+{"time": "2026-11-09T19:55:42", "page": "/index.html", "changes": [{"what": "style .md-sidebar--primary .md-nav__link|line-height", "from": null, "to": "1.25"}]}
+{"time": "2026-11-09T19:55:43", "page": "/index.html", "changes": [{"what": "style .md-sidebar--primary .md-nav__link|line-height", "from": "1.25", "to": "1.2"}]}
+{"time": "2026-11-09T19:55:45", "page": "/index.html", "changes": [{"what": "style .md-sidebar--primary .md-nav__link|line-height", "from": "1.2", "to": "1.15"}]}
+{"time": "2026-11-09T19:59:04", "page": "/getting-started/build.html", "changes": [{"what": "style .md-sidebar--primary .md-nav__link--active strong, .md-sidebar--primary .md-nav__link--active b|font-weight", "from": null, "to": "982"}]}
+{"time": "2026-11-09T19:59:05", "page": "/getting-started/build.html", "changes": [{"what": "style .md-sidebar--primary .md-nav__link--active strong, .md-sidebar--primary .md-nav__link--active b|font-weight", "from": "982", "to": "1"}]}
+{"time": "2026-11-09T19:59:22", "page": "/getting-started/build.html", "changes": [{"what": "style .md-content .md-typeset strong, .md-content .md-typeset b|font-weight", "from": null, "to": "1"}]}
+{"time": "2026-11-09T19:59:24", "page": "/getting-started/build.html", "changes": [{"what": "style .md-content .md-typeset strong, .md-content .md-typeset b|font-weight", "from": "1", "to": "1000"}]}
+{"time": "2026-11-09T19:59:29", "page": "/getting-started/build.html", "changes": [{"what": "style .md-content .md-typeset strong, .md-content .md-typeset b|font-weight", "from": "1000", "to": "456"}]}
+{"time": "2026-11-09T19:59:30", "page": "/getting-started/build.html", "changes": [{"what": "style .md-content .md-typeset strong, .md-content .md-typeset b|font-weight", "from": "456", "to": "1000"}]}
+{"time": "2026-11-09T20:07:47", "page": "/getting-started/build.html", "changes": [{"what": "style .md-sidebar--primary .md-sidebar__inner|padding-right", "from": null, "to": "14px"}]}
+{"time": "2026-11-09T20:07:56", "page": "/getting-started/build.html", "changes": [{"what": "style .md-sidebar--primary .md-sidebar__inner|padding-left", "from": null, "to": "0px"}]}
+{"time": "2026-11-09T20:08:28", "page": "/getting-started/build.html", "changes": [{"what": "style .md-sidebar--primary .md-nav__link--active|padding-left", "from": null, "to": "7px"}]}
+{"time": "2026-11-09T20:08:30", "page": "/getting-started/build.html", "changes": [{"what": "style .md-sidebar--primary .md-nav__link--active|padding-left", "from": "7px", "to": "6px"}]}
+{"time": "2026-11-09T20:08:50", "page": "/getting-started/build.html", "changes": [{"what": "style .md-sidebar--primary .md-nav__link--active|padding-left", "from": "6px", "to": "0px"}]}
+{"time": "2026-11-09T20:08:53", "page": "/getting-started/build.html", "changes": [{"what": "style .md-sidebar--primary .md-nav__link--active|padding-left", "from": "0px", "to": null}]}
+{"time": "2026-11-09T20:11:38", "page": "/getting-started/build.html", "changes": [{"what": "style .md-sidebar--primary .md-nav__item--section > .md-nav__link|font-family", "from": null, "to": "Geist"}]}
+{"time": "2026-11-09T20:11:47", "page": "/getting-started/build.html", "changes": [{"what": "style .md-sidebar--primary .md-nav__item--section > .md-nav__link|font-weight", "from": "1000", "to": "396"}]}
+{"time": "2026-11-09T20:12:08", "page": "/getting-started/build.html", "changes": [{"what": "style .md-sidebar--primary .md-nav__link--active|font-family", "from": null, "to": "Geist"}]}
+{"time": "2026-11-09T20:12:12", "page": "/getting-started/build.html", "changes": [{"what": "style .md-sidebar--primary .md-nav__link--active|font-weight", "from": null, "to": "452"}]}
+{"time": "2026-11-09T20:12:13", "page": "/getting-started/build.html", "changes": [{"what": "style .md-sidebar--primary .md-nav__link--active|font-weight", "from": "452", "to": "358"}]}
+{"time": "2026-11-09T20:12:14", "page": "/getting-started/build.html", "changes": [{"what": "style .md-sidebar--primary .md-nav__link--active|font-weight", "from": "358", "to": "386"}]}
+{"time": "2026-11-09T20:12:42", "page": "/getting-started/build.html", "changes": [{"what": "style light .md-sidebar--primary .md-nav__link--active|background-color", "from": null, "to": "#ee1111"}]}
+{"time": "2026-11-09T20:12:51", "page": "/getting-started/build.html", "changes": [{"what": "style .md-sidebar--primary .md-nav__link--active|font-family", "from": "Geist", "to": null}]}
+{"time": "2026-11-09T20:13:03", "page": "/getting-started/build.html", "changes": [{"what": "style .md-sidebar--primary .md-nav__link|font-family", "from": "Actor", "to": "Geist"}]}
+{"time": "2026-11-09T20:13:13", "page": "/getting-started/build.html", "changes": [{"what": "style .md-sidebar--primary .md-nav__link--active|font-family", "from": null, "to": "Geist"}]}
+{"time": "2026-11-09T20:13:58", "page": "/getting-started/build.html", "changes": [{"what": "style .md-sidebar--primary .md-nav__link--active|padding-left", "from": null, "to": "9px"}]}
+{"time": "2026-11-09T20:14:01", "page": "/getting-started/build.html", "changes": [{"what": "style .md-sidebar--primary .md-nav__link--active|padding-left", "from": "9px", "to": "2px"}]}
+{"time": "2026-11-09T20:14:02", "page": "/getting-started/build.html", "changes": [{"what": "style .md-sidebar--primary .md-nav__link--active|padding-left", "from": "2px", "to": "1px"}]}
+{"time": "2026-11-09T20:14:03", "page": "/getting-started/build.html", "changes": [{"what": "style .md-sidebar--primary .md-nav__link--active|padding-left", "from": "1px", "to": "0px"}]}
+{"time": "2026-11-09T20:14:35", "page": "/getting-started/build.html", "changes": [{"what": "style light .md-sidebar--primary .md-nav__link--active|background-color", "from": "#ee1111", "to": null}]}
+{"time": "2026-11-09T20:14:44", "page": "/getting-started/build.html", "changes": [{"what": "style .md-sidebar--primary .md-nav__link--active|font-weight", "from": "386", "to": "389"}]}
+{"time": "2026-11-09T20:14:44", "page": "/getting-started/build.html", "changes": [{"what": "style .md-sidebar--primary .md-nav__link--active|font-weight", "from": "389", "to": "388"}]}
+{"time": "2026-11-09T20:14:47", "page": "/getting-started/build.html", "changes": [{"what": "style .md-sidebar--primary .md-nav__link--active|font-size", "from": null, "to": "18px"}]}
+{"time": "2026-11-09T20:14:52", "page": "/getting-started/build.html", "changes": [{"what": "style .md-sidebar--primary .md-nav__link--active|font-weight", "from": "388", "to": "343"}]}
+{"time": "2026-11-09T20:14:59", "page": "/getting-started/build.html", "changes": [{"what": "style .md-sidebar--primary .md-nav__link--active|font-weight", "from": "343", "to": "350"}]}
+{"time": "2026-11-09T20:15:04", "page": "/getting-started/build.html", "changes": [{"what": "style .md-sidebar--primary .md-nav__link--active strong, .md-sidebar--primary .md-nav__link--active b|font-weight", "from": "1", "to": "1000"}]}
+{"time": "2026-11-09T20:15:05", "page": "/getting-started/build.html", "changes": [{"what": "style .md-sidebar--primary .md-nav__link--active strong, .md-sidebar--primary .md-nav__link--active b|font-weight", "from": "1000", "to": "1"}]}
+{"time": "2026-11-09T20:15:21", "page": "/getting-started/build.html", "changes": [{"what": "style .md-sidebar--primary .md-nav__link--active|line-height", "from": null, "to": "0.7"}]}
+{"time": "2026-11-09T20:15:56", "page": "/getting-started/build.html", "changes": [{"what": "style .md-sidebar--primary .md-nav__item--section > .md-nav__link strong, .md-sidebar--primary .md-nav__item--section > .md-nav__link b|font-weight", "from": null, "to": "1"}]}
+{"time": "2026-11-09T20:16:02", "page": "/getting-started/build.html", "changes": [{"what": "style .md-sidebar--primary .md-nav__item--section > .md-nav__link|font-weight", "from": "396", "to": "1000"}]}
+{"time": "2026-11-09T20:16:05", "page": "/getting-started/build.html", "changes": [{"what": "style .md-sidebar--primary .md-nav__item--section > .md-nav__link|font-weight", "from": "1000", "to": "1"}]}
+{"time": "2026-11-09T20:16:06", "page": "/getting-started/build.html", "changes": [{"what": "style .md-sidebar--primary .md-nav__item--section > .md-nav__link|font-weight", "from": "1", "to": "236"}]}
+{"time": "2026-11-09T20:16:09", "page": "/getting-started/build.html", "changes": [{"what": "style .md-sidebar--primary .md-nav__item--section > .md-nav__link|font-weight", "from": "236", "to": "356"}]}
+{"time": "2026-11-09T20:16:14", "page": "/getting-started/build.html", "changes": [{"what": "style .md-sidebar--primary .md-nav__item--section > .md-nav__link|font-weight", "from": "356", "to": "299"}]}
+{"time": "2026-11-09T20:16:21", "page": "/getting-started/build.html", "changes": [{"what": "style .md-sidebar--primary .md-nav__item--section > .md-nav__link|font-weight", "from": "299", "to": "390"}]}
+{"time": "2026-11-09T20:16:25", "page": "/getting-started/build.html", "changes": [{"what": "style .md-sidebar--primary .md-nav__item--section > .md-nav__link|font-weight", "from": "390", "to": "350"}]}
+{"time": "2026-11-09T20:16:32", "page": "/getting-started/build.html", "changes": [{"what": "style .md-sidebar--primary .md-nav__item--section > .md-nav__link|font-size", "from": "25px", "to": "28px"}]}
+{"time": "2026-11-09T20:16:37", "page": "/getting-started/build.html", "changes": [{"what": "style .md-sidebar--primary .md-nav__item--section > .md-nav__link|font-size", "from": "28px", "to": "26px"}]}
+{"time": "2026-11-09T20:16:45", "page": "/getting-started/build.html", "changes": [{"what": "style .md-sidebar--primary .md-nav__item--section > .md-nav__link|font-size", "from": "26px", "to": "25px"}]}
+{"time": "2026-11-09T20:16:47", "page": "/getting-started/build.html", "changes": [{"what": "style .md-sidebar--primary .md-nav__item--section > .md-nav__link|font-size", "from": "25px", "to": "24px"}]}
+{"time": "2026-11-09T20:16:49", "page": "/getting-started/build.html", "changes": [{"what": "style .md-sidebar--primary .md-nav__item--section > .md-nav__link|font-size", "from": "24px", "to": "26px"}]}
+{"time": "2026-11-09T20:16:49", "page": "/getting-started/build.html", "changes": [{"what": "style .md-sidebar--primary .md-nav__item--section > .md-nav__link|font-size", "from": "26px", "to": "25px"}]}
+{"time": "2026-11-09T20:17:48", "page": "/getting-started/build.html", "changes": [{"what": "style .md-sidebar--primary .md-nav__link--active|padding-right", "from": null, "to": "3px"}]}
+{"time": "2026-11-09T20:17:49", "page": "/getting-started/build.html", "changes": [{"what": "style .md-sidebar--primary .md-nav__link--active|padding-right", "from": "3px", "to": "0px"}]}
+{"time": "2026-11-09T20:17:55", "page": "/getting-started/build.html", "changes": [{"what": "style .md-sidebar--primary .md-nav__link--active|padding-left", "from": "0px", "to": "11px"}]}
+{"time": "2026-11-09T20:17:57", "page": "/getting-started/build.html", "changes": [{"what": "style .md-sidebar--primary .md-nav__link--active|padding-left", "from": "11px", "to": "12px"}]}
+{"time": "2026-11-09T20:17:57", "page": "/getting-started/build.html", "changes": [{"what": "style .md-sidebar--primary .md-nav__link--active|padding-left", "from": "12px", "to": "13px"}]}
+{"time": "2026-11-09T20:17:58", "page": "/getting-started/build.html", "changes": [{"what": "style .md-sidebar--primary .md-nav__link--active|padding-left", "from": "13px", "to": "14px"}]}
+{"time": "2026-11-09T20:18:09", "page": "/getting-started/build.html", "changes": [{"what": "style .md-sidebar--primary .md-nav__link--active|padding-left", "from": "14px", "to": "15px"}]}
+{"time": "2026-11-09T20:19:03", "page": "/getting-started/build.html", "changes": [{"what": "style .md-sidebar--primary .md-nav__link|font-size", "from": null, "to": "25px"}]}
+{"time": "2026-11-09T20:19:07", "page": "/getting-started/build.html", "changes": [{"what": "style .md-sidebar--primary .md-nav__link|font-weight", "from": "628", "to": "350"}]}
+{"time": "2026-11-09T20:19:09", "page": "/getting-started/build.html", "changes": [{"what": "style .md-sidebar--primary .md-nav__link strong, .md-sidebar--primary .md-nav__link b|font-weight", "from": null, "to": "1"}]}
+{"time": "2026-11-09T20:19:13", "page": "/getting-started/build.html", "changes": [{"what": "style .md-sidebar--primary .md-nav__link|font-weight", "from": "350", "to": "35"}]}
+{"time": "2026-11-09T20:19:15", "page": "/getting-started/build.html", "changes": [{"what": "style .md-sidebar--primary .md-nav__link|font-weight", "from": "35", "to": "3"}]}
+{"time": "2026-11-09T20:19:26", "page": "/getting-started/build.html", "changes": [{"what": "style .md-sidebar--primary .md-nav__link|font-family", "from": "Geist", "to": null}]}
+{"time": "2026-11-09T20:19:27", "page": "/getting-started/build.html", "changes": [{"what": "style .md-sidebar--primary .md-nav__link|font-size", "from": "25px", "to": null}]}
+{"time": "2026-11-09T20:19:32", "page": "/getting-started/build.html", "changes": [{"what": "style .md-sidebar--primary .md-nav__link|font-weight", "from": "3", "to": null}]}
+{"time": "2026-11-09T20:19:34", "page": "/getting-started/build.html", "changes": [{"what": "style .md-sidebar--primary .md-nav__link strong, .md-sidebar--primary .md-nav__link b|font-weight", "from": "1", "to": null}]}
+{"time": "2026-11-09T20:20:03", "page": "/getting-started/build.html", "changes": [{"what": "style .md-sidebar--primary .md-nav__link|font-family", "from": null, "to": "Geist"}]}
+{"time": "2026-11-09T20:20:13", "page": "/getting-started/build.html", "changes": [{"what": "style .md-sidebar--primary .md-nav__link|font-size", "from": null, "to": "18px"}]}

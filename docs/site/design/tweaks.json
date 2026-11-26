@@ -1,0 +1,60 @@
+{
+  "colors": {
+    "light": {
+      "--equine-nav-bg-color": "#3f4650"
+    },
+    "dark": {}
+  },
+  "fonts": {
+    "--md-text-font": "Aleo"
+  },
+  "styles": {
+    ".md-header__topic|font-family": "aleo",
+    ".md-header__topic|font-weight": "700",
+    ".md-content .md-typeset|line-height": "1.5",
+    ".md-content .md-typeset|letter-spacing": "0.01em",
+    ".md-typeset h1|font-size": "60px",
+    ".md-typeset h1|font-weight": "296",
+    ".md-typeset h2|font-size": "30px",
+    ".md-typeset h2|line-height": "1.35",
+    ".md-typeset h1|margin-bottom": "16px",
+    ".md-typeset .admonition, .md-typeset details|border-radius": "4px",
+    ".md-sidebar--primary .md-nav__item--section > .md-nav__link|font-weight": "350",
+    ".md-sidebar--primary .md-nav__item--section > .md-nav__link|font-style": "normal",
+    ".md-sidebar--primary .md-nav__item--section > .md-nav__link|font-size": "25px",
+    ".md-sidebar--primary .md-nav__link|line-height": "1.15",
+    ".md-sidebar--primary .md-nav__link--active strong, .md-sidebar--primary .md-nav__link--active b|font-weight": "1",
+    ".md-content .md-typeset strong, .md-content .md-typeset b|font-weight": "1000",
+    ".md-sidebar--primary .md-sidebar__inner|padding-right": "14px",
+    ".md-sidebar--primary .md-sidebar__inner|padding-left": "0px",
+    ".md-sidebar--primary .md-nav__item--section > .md-nav__link|font-family": "Geist",
+    ".md-sidebar--primary .md-nav__link--active|font-weight": "350",
+    ".md-sidebar--primary .md-nav__link--active|font-family": "Geist",
+    ".md-sidebar--primary .md-nav__link--active|padding-left": "15px",
+    ".md-sidebar--primary .md-nav__link--active|font-size": "18px",
+    ".md-sidebar--primary .md-nav__link--active|line-height": "0.7",
+    ".md-sidebar--primary .md-nav__item--section > .md-nav__link strong, .md-sidebar--primary .md-nav__item--section > .md-nav__link b|font-weight": "1",
+    ".md-sidebar--primary .md-nav__link--active|padding-right": "0px",
+    ".md-sidebar--primary .md-nav__link|font-family": "Geist",
+    ".md-sidebar--primary .md-nav__link|font-size": "18px"
+  },
+  "styleColors": {
+    "light": {
+      ".md-sidebar--primary .md-nav__link|color": "#fffafa"
+    },
+    "dark": {}
+  },
+  "note": "",
+  "customStyles": {
+    "suxkj466": "chapo"
+  },
+  "marks": {
+    "mc3xtplu": {
+      "page": "/index.html",
+      "quote": "EquineRI is a research rendering interface over Vulkan and Direct3D 12, written in\nC++20, with HLSL as the shading language. Its purpose is research velocity: sending work to\nthe GPU should be trivial, while you keep roughly 90% of the control a native API gives you\n(P1).",
+      "prefix": "                  \n\n\n\nEquineRI\u00b6\n",
+      "suffix": "\n\nStatus\nThe design phase is fin",
+      "style": "suxkj466"
+    }
+  }
+}

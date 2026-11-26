@@ -40,3 +40,4 @@ codemap.md
 /docs/site/docs/design-notes/decisions.md
 /docs/site/docs/about/coverage.md
 __pycache__/
+/docs/site/design/out/
