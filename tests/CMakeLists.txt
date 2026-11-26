@@ -167,6 +167,7 @@ if (EQUINE_VALIDATION)
         compute.named_buffer_used_after_destroy_reports
         compute.unclosed_marker_reports
         texture.depth_write_in_read_only_section_reports
+        texture.depth_write_without_test_in_read_only_section_reports
         texture.missing_discard_reports
         texture.read_only_depth_sampling_on_color_reports
         texture.copy_without_usage_reports
@@ -183,6 +184,7 @@ if (EQUINE_VALIDATION)
         "compute.named_buffer_used_after_destroy_reports|programmer error: this buffer 'particles' was destroyed"
         "compute.unclosed_marker_reports|programmer error: cmdEnd: 1 marker region(s) left open"
         "texture.depth_write_in_read_only_section_reports|programmer error: cmdSetPipeline: the pipeline writes depth"
+        "texture.depth_write_without_test_in_read_only_section_reports|programmer error: cmdSetPipeline: the pipeline writes depth"
         "texture.missing_discard_reports|programmer error: cmdBeginRendering: the texture was placed over memory"
         "texture.copy_without_usage_reports|programmer error: cmdCopyTextureToBuffer: the texture needs TextureUsage::eCopySrc"
         "texture.read_only_depth_sampling_on_color_reports|programmer error: createTexture: eReadOnlyDepthSampling needs a depth format"

@@ -211,6 +211,9 @@ void cmdBeginRendering(CommandList &cmd, const RenderingDesc &desc) {
         cmd.internal.resolves[i] = {};
         if (a.resolveTo.format != Format::eUndefined) {
             EQ_DX_CHECK_ALIVE(&state, a.resolveTo.internal.textureId, "texture");
+#if EQUINE_VALIDATION
+            EQ_VALIDATE(Validation::checkDiscarded(state.placements, a.resolveTo.internal.textureId, "cmdBeginRendering"));
+#endif
             EQ_VALIDATE(Validation::checkResolve(resolveCheckOf(state, a.view, a.resolveTo, a.resolveMode),
                                                  "cmdBeginRendering"));
             cmd.internal.resolves[i] = a.resolveTo;
@@ -256,6 +259,9 @@ void cmdBeginRendering(CommandList &cmd, const RenderingDesc &desc) {
         cmd.internal.depthResolve = {};
         if (d.resolveTo.format != Format::eUndefined) {
             EQ_DX_CHECK_ALIVE(&state, d.resolveTo.internal.textureId, "texture");
+#if EQUINE_VALIDATION
+            EQ_VALIDATE(Validation::checkDiscarded(state.placements, d.resolveTo.internal.textureId, "cmdBeginRendering"));
+#endif
             EQ_VALIDATE(Validation::checkResolve(resolveCheckOf(state, d.view, d.resolveTo, d.resolveMode),
                                                  "cmdBeginRendering"));
             cmd.internal.depthResolve = d.resolveTo;

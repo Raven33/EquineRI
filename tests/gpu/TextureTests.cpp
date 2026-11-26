@@ -490,6 +490,23 @@ EQ_TEST(texture, depth_write_in_read_only_section_reports) {
     RI::cmdSetPipeline(f.cmd, pipeline);
 }
 
+// Writing depth with the test off still writes depth, so it is refused in a read-only section too.
+EQ_TEST(texture, depth_write_without_test_in_read_only_section_reports) {
+    std::signal(SIGABRT, [](int) { std::_Exit(0); });
+    Fixture f;
+    RI::Texture depth = placeTexture(f.device, f.gpu,
+                                     {.width = kSize,
+                                      .height = kSize,
+                                      .format = RI::Format::eD32Float,
+                                      .usage = RI::TextureUsage::eSampled | RI::TextureUsage::eDepthStencil});
+    const std::vector<std::byte> vs = loadShader("fullscreen_vs");
+    RI::GraphicsPipelineDesc desc{.vertex = vs, .depthFormat = RI::Format::eD32Float};
+    desc.depth = {.test = false, .write = true};
+    RI::Pipeline pipeline = RI::createGraphicsPipeline(f.device, desc);
+    RI::cmdBeginRendering(f.cmd, {.depth = RI::DepthAttachment{.view = depth.view, .depthReadOnly = true}});
+    RI::cmdSetPipeline(f.cmd, pipeline);
+}
+
 // A texture placed over used memory and rendered without discard (P69).
 EQ_TEST(texture, missing_discard_reports) {
     std::signal(SIGABRT, [](int) { std::_Exit(0); });
