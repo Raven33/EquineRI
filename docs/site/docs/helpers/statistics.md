@@ -2,18 +2,23 @@
 
 ## What it does
 
-`<RI/Helpers/Statistics.hpp>` reads one [counter query](../reference/queries.md) (the classic
-statistics set, the mesh set, or the mesh-primitives query) into a fixed struct, the same on
-both backends ([P71](../design-notes/decisions.md#p71), [P105](../design-notes/decisions.md#p105)).
+`<RI/Helpers/Statistics.hpp>` reads the result of one
+[counter query](../reference/queries.md) (`RI::QueryType::ePipelineStatistics`,
+`RI::QueryType::eMeshPipelineStatistics`, or `RI::QueryType::eMeshPrimitives`) into a
+fixed `RI::Helpers::PipelineStatistics` struct whose fields are the same on Vulkan and
+D3D12 ([P71](../design-notes/decisions.md#p71), [P105](../design-notes/decisions.md#p105)).
 
-Vulkan and D3D12 write the counters in different orders, and RI reports where each one is
-(`pipelineStatisticsLayout(device, type)`) without converting them. `readPipelineStatistics(layout, result)`
-does the conversion on the CPU: give it the layout and a pointer to one query's result, as
-`cmdResolveQueries` copied it into readback memory, once the timeline point is reached. Each
-field of `PipelineStatistics` holds one counter; a counter the query type does not hold, or
-the GPU lacks, reads 0. Give it the layout of the pool's own type.
+Vulkan and D3D12 write pipeline-statistics counters in different orders, so RI reports
+each counter's byte offset in `RI::PipelineStatisticsLayout` (returned by
+`RI::pipelineStatisticsLayout(device, type)`) instead of converting the data itself.
+`RI::Helpers::readPipelineStatistics(layout, result)` performs that conversion on the CPU.
+Pass it the `RI::PipelineStatisticsLayout` for the query pool's `RI::QueryType` and a
+pointer to one resolved query result (`layout.size` bytes) in readback memory, after the
+submission that called `RI::cmdResolveQueries` has reached its timeline point.
 
-It runs nothing on the GPU and keeps no state.
+Each `uint64` field of `RI::Helpers::PipelineStatistics` holds one counter. Any counter
+that the query type does not include, or that the GPU does not support, is read as `0`.
+The function keeps no state and submits no GPU work.
 
 ## Example
 
@@ -36,5 +41,6 @@ if (meshLayout.meshPrimitives != RI::kNoCounter) {
 
 ## How to roll your own
 
-Each counter is a 64-bit value at `result + layout.<counter>`; a counter whose offset is
-`kNoCounter` is missing on this GPU. Copy the ones you need with `std::memcpy`.
+Each counter is a 64-bit unsigned integer (`RI::uint64`) at byte offset `layout.<counter>`
+from `result`. If `layout.<counter>` is `RI::kNoCounter`, the query type does not include
+that counter or the GPU does not support it. Copy the counters you need with `std::memcpy`.

@@ -1,8 +1,8 @@
 # Use RI in your project
 
 RI is meant to be pulled into another repository as a **git submodule** and added with
-`add_subdirectory`. As a subproject, RI changes nothing global in your build: no compiler
-flags rewritten, no clang-tidy, no sanitizers unless you ask for them.
+`add_subdirectory`. When included as a subproject, RI does not rewrite your cached compiler
+flags, and it leaves clang-tidy and sanitizers disabled unless you enable them.
 
 ## 1. Add the submodule
 
@@ -36,31 +36,39 @@ equine_add_shaders(my_app PROFILE cs_6_6 SOURCES "${CMAKE_CURRENT_SOURCE_DIR}/sh
 With a checkout outside your source tree, give `add_subdirectory` a binary folder too:
 `add_subdirectory(<path to EquineRI> EquineRI)`.
 
-**Windows runtime library:** as a subproject without sanitizers, RI uses your project's C
-runtime (`/MDd` in Debug, `/MD` in Release). With `EQUINE_SANITIZERS` on, RI needs the release
-DLL runtime: set `CMAKE_MSVC_RUNTIME_LIBRARY` to `MultiThreadedDLL` in your project too.
+**Windows runtime library:** as a subproject without sanitizers, RI inherits your project's
+MSVC runtime library (CMake defaults to `/MDd` in Debug and `/MD` in Release). If you enable
+`EQUINE_SANITIZERS`, RI sets `CMAKE_MSVC_RUNTIME_LIBRARY` to `MultiThreadedDLL` (required by
+`clang-cl`'s AddressSanitizer), so set `CMAKE_MSVC_RUNTIME_LIBRARY` to `MultiThreadedDLL` in
+your project as well so both sides link.
 
-Code for one backend is compiled once per backend: to build both, make one executable per
-backend (each links one backend library).
+Each backend is a separate static library (`EquineVulkanBackend` or `EquineD3D12Backend`)
+that selects its backend at compile time, so you cannot link both into the same executable.
+To target both backends, define one executable target per backend and link each to its own
+backend library.
 
 | Option | Default as a subproject | Meaning |
 |---|---|---|
-| `EQUINE_VULKAN_BACKEND`, `EQUINE_D3D12_BACKEND` | `OFF` | The backends to build. |
+| `EQUINE_VULKAN_BACKEND`, `EQUINE_D3D12_BACKEND` | `OFF` | The backends to build (`EQUINE_D3D12_BACKEND` is Windows-only). |
 | `EQUINE_VALIDATION` | `OFF` | Native validation layers and RI's own checks ([validation](../concepts/validation.md)). |
-| `EQUINE_BUILD_HELPERS` | `ON` | The [helpers](../helpers/index.md): `EquineHelpersVulkan` / `EquineHelpersD3D12`. RI ships no window library: bring your own ([`RI::Window`](../reference/Window.md)). |
-| `EQUINE_SANITIZERS` | `OFF` | AddressSanitizer + UBSan on RI's code; turn it on for your whole build too. |
-| `EQUINE_CLANG_TIDY` | `OFF` | clang-tidy on RI's sources. |
-| `EQUINE_BUILD_TESTS`, `EQUINE_BUILD_SAMPLES`, `EQUINE_BUILD_DOC_SNIPPETS` | `OFF` | RI's own tests, samples and doc snippets. |
+| `EQUINE_BUILD_HELPERS` | `ON` | Builds the [helpers](../helpers/index.md) (`EquineHelpersVulkan` and `EquineHelpersD3D12`). RI ships no window library, so bring your own ([`RI::Window`](../reference/Window.md)). |
+| `EQUINE_SANITIZERS` | `OFF` | Enables AddressSanitizer and UndefinedBehaviorSanitizer on RI's code; enable them for your whole build too so the sanitizer runtimes link cleanly. |
+| `EQUINE_CLANG_TIDY` | `OFF` | Runs `clang-tidy` on RI's sources. |
+| `EQUINE_BUILD_TESTS`, `EQUINE_BUILD_SAMPLES`, `EQUINE_BUILD_DOC_SNIPPETS` | `OFF` | Builds RI's own tests, samples, and doc snippets. |
 
 ## 3. Shaders
 
-`equine_add_shaders(<target> PROFILE <profile> SOURCES <files>)` compiles each file with the
-pinned DXC (downloaded at configure time) to `shaders/<name>.spv` and `.dxil` in your
-top-level build folder (both are made whatever the backend), and
-defines `EQUINE_SHADER_DIR` on the target. Load the file of your backend and pass its bytes
-to `createComputePipeline` / `createGraphicsPipeline`. Libraries (`lib_6_8`, work graphs)
-compile to DXIL only. Shaders include `<equine/root.hlsli>` for `EQ_ROOT_DATA`
-([compiling shaders](../concepts/shaders.md)). To compile at run time instead, use the
+`equine_add_shaders(<target> PROFILE <profile> SOURCES <files>)` compiles each shader at
+build time using the pinned DXC release (downloaded at configure time). For standard shader
+profiles, it outputs both `<name>.spv` and `<name>.dxil` into `shaders/` inside your
+top-level build directory regardless of which backend is enabled, and defines
+`EQUINE_SHADER_DIR` on `<target>` with that directory path. Library profiles (`lib_*`, such
+as `lib_6_8` for work graphs) are D3D12-only and compile to `.dxil` only.
+
+Load the `.spv` or `.dxil` file matching your active backend and pass its bytecode to
+`createComputePipeline` or `createGraphicsPipeline`. Shaders can include `<equine/root.hlsli>`
+to declare root data with `EQ_ROOT_DATA` ([compiling shaders](../concepts/shaders.md)). To
+compile shaders at run time instead, use the
 [shader compiler helper](../helpers/shader-compiler.md).
 
 ## 4. D3D12 executables: the Agility SDK
@@ -79,8 +87,9 @@ and in CMake:
 equine_deploy_agility_sdk(my_app)   # copies the runtime to <exe dir>/D3D12/
 ```
 
-Without either step D3D12 falls back to the system runtime, and `listGpus` may return no
-GPU. RI then prints `[EquineRI] Agility SDK not loaded …` with the step that is missing.
+If either step is missing, Windows loads the system D3D12 runtime instead of the pinned
+Agility SDK, which can cause `listGpus` to return no GPUs. In that case, `listGpus` prints
+`[EquineRI] Agility SDK not loaded …` to `stderr`, naming the missing step.
 
 ## Next
 

@@ -6,34 +6,35 @@ symbols: [RI::DeviceLimits]
 
 ## What it is
 
-`device.limits` tells what this device allows, for the few things RI's own functions depend
-on. It is filled in by [`RI::createDevice`](createDevice.md) and never changes. Anything else
-about the GPU is queried natively ([P60](../design-notes/decisions.md#p60)).
+The `limits` field on a [`Device`](createDevice.md) (`device.limits`) reports the limits and
+optional capabilities that RI's own functions depend on. [`RI::createDevice`](createDevice.md)
+fills it in once and it never changes. To query any other GPU property or feature, use the
+native API ([P60](../design-notes/decisions.md#p60)).
 
 | Field | Meaning | Vulkan | D3D12 |
 |---|---|---|---|
-| `maxResourceDescriptors` | the most view slots in a [descriptor heap](descriptorHeap.md) | the smallest update-after-bind descriptor limit of the GPU, at most 1,000,000 | 1,000,000 |
-| `maxSamplerDescriptors` | the most sampler slots in a heap | the GPU's update-after-bind sampler limit, at most 2048 | 2048 |
-| `maxRootDataSize` | the most bytes of [root data](../concepts/root-data.md) a shader may declare | `maxPushConstantsSize` (at least 128) | 256 (64 root constants) |
-| `maxBufferViewSize` | the most bytes one read or read-write [buffer view](writeDescriptors.md) covers, besides `kMaxBufferViewElements` ([P106](../design-notes/decisions.md#p106)) | `maxStorageBufferRange` | no byte limit beyond the element limit: `kMaxBufferViewElements` × 2048 (the largest structure stride) |
-| `maxConstantViewSize` | the most bytes one constant buffer view covers ([P106](../design-notes/decisions.md#p106)) | `maxUniformBufferRange`, at most 65,536 | 65,536 (4096 × 16 bytes) |
-| `gpuUploadMemory` | whether [`MemoryKind::eGPUUpload`](memory.md) can be allocated | all of the largest device-local heap is host-visible (ReBAR) | `GPUUploadHeapSupported` |
-| `timestampFrequency` | [timestamp](timestamps.md) ticks per second | `1e9 / timestampPeriod` (the period is in nanoseconds per tick) | `ID3D12CommandQueue::GetTimestampFrequency` of the graphics queue |
-| `meshShaders` | task and mesh shaders, [`cmdDrawMesh`](cmdDraw.md) | `VK_EXT_mesh_shader` with `taskShader` and `meshShader` | `D3D12_OPTIONS7::MeshShaderTier` at least tier 1 |
-| `geometryShaders` | [geometry shaders](graphicsPipeline.md) | `geometryShader` | always |
-| `tessellation` | hull and domain shaders, `Topology::ePatchList` | `tessellationShader` | always |
-| `indirectRootData` | indirect Level 2, [`cmdExecuteIndirectWithRootData`](indirect.md) | `VK_EXT_device_generated_commands` (Vulkan 1.4 devices) | always |
-| `rayTracing`, `accelerationStructureScratchAlignment` | [inline ray tracing](raytracing.md) and the scratch address alignment | `VK_KHR_acceleration_structure` + `VK_KHR_ray_query`, and acceleration structures accepted as a mutable descriptor type; `minAccelerationStructureScratchOffsetAlignment` | raytracing tier 1.1; 256 bytes |
-| `samplerMinMax` | [`Reduction::eMin` / `eMax` samplers](writeSamplers.md) | `samplerFilterMinmax` (Vulkan 1.2) | `D3D12_OPTIONS::TiledResourcesTier` at least 2 |
-| `int64BufferAtomics` | 64-bit integer atomics (`InterlockedAdd`, `InterlockedMin`, … on `uint64_t`/`int64_t`) on buffers reached through the heap ([P105](../design-notes/decisions.md#p105)) | `shaderBufferInt64Atomics` and `shaderInt64` | `D3D12_OPTIONS11::AtomicInt64OnDescriptorHeapResourceSupported` and `D3D12_OPTIONS1::Int64ShaderOps` |
-| `int64SharedAtomics` | the same on `groupshared` memory ([P105](../design-notes/decisions.md#p105)) | `shaderSharedInt64Atomics` and `shaderInt64` | `D3D12_OPTIONS9::AtomicInt64OnGroupSharedSupported` and `Int64ShaderOps` |
-| `workGraphs` | [work graphs](workgraphs.md) | never (D3D12 only) | `D3D12_OPTIONS21::WorkGraphsTier` at least 1.0 |
-| `depthResolveModes`, `stencilResolveModes` | the depth and stencil [resolve](resolve.md) modes, `resolveModeBit(mode)` each | `VkPhysicalDeviceDepthStencilResolveProperties` | programmable sample positions tier 2: depth average/min/max, stencil min/max |
+| `maxResourceDescriptors` | Maximum number of resource view slots in a [descriptor heap](descriptorHeap.md) | Smallest update-after-bind descriptor limit of the GPU (also checked with `vkGetDescriptorSetLayoutSupport`), capped at 1,000,000 | 1,000,000 (`D3D12_MAX_SHADER_VISIBLE_DESCRIPTOR_HEAP_SIZE_TIER_2`) |
+| `maxSamplerDescriptors` | Maximum number of sampler slots in a [descriptor heap](descriptorHeap.md) | GPU's update-after-bind sampler limit, capped at 2048 | 2048 (`D3D12_MAX_SHADER_VISIBLE_SAMPLER_HEAP_SIZE`) |
+| `maxRootDataSize` | Maximum bytes of [root data](../concepts/root-data.md) a pipeline's shaders may declare | `maxPushConstantsSize` (at least 128), capped at 256 (`kMaxRootDataSize`) | 256 (64 32-bit root constants) |
+| `maxBufferViewSize` | Maximum bytes one read or read-write [buffer view](writeDescriptors.md) may cover, in addition to the `kMaxBufferViewElements` element limit ([P106](../design-notes/decisions.md#p106)) | `maxStorageBufferRange` | No byte limit beyond the element limit: `kMaxBufferViewElements` × 2048 (the largest structure stride) |
+| `maxConstantViewSize` | Maximum bytes one constant buffer view may cover ([P106](../design-notes/decisions.md#p106)) | `maxUniformBufferRange`, capped at 65,536 | 65,536 (4096 × 16 bytes) |
+| `gpuUploadMemory` | Whether [`MemoryKind::eGPUUpload`](memory.md) can be allocated on this device | True when all of the largest device-local heap is host-visible (ReBAR) | `D3D12_FEATURE_DATA_D3D12_OPTIONS16::GPUUploadHeapSupported` |
+| `timestampFrequency` | Number of [timestamp](timestamps.md) ticks per second | `1e9 / timestampPeriod` (where `timestampPeriod` is in nanoseconds per tick) | `ID3D12CommandQueue::GetTimestampFrequency` of the graphics queue |
+| `meshShaders` | Whether task and mesh shaders ([`cmdDrawMesh`](cmdDraw.md)) are supported | `VK_EXT_mesh_shader` with `taskShader` and `meshShader` | `D3D12_OPTIONS7::MeshShaderTier` at least tier 1 |
+| `geometryShaders` | Whether [geometry shaders](graphicsPipeline.md) are supported | `geometryShader` | Always supported |
+| `tessellation` | Whether hull and domain shaders (`Topology::ePatchList`) are supported | `tessellationShader` | Always supported |
+| `indirectRootData` | Whether indirect Level 2 ([`cmdExecuteIndirectWithRootData`](indirect.md)) is supported | `VK_EXT_device_generated_commands` (Vulkan 1.4 devices) | Always supported |
+| `rayTracing`, `accelerationStructureScratchAlignment` | Whether [inline ray tracing](raytracing.md) is supported, and the required byte alignment for acceleration structure scratch buffer offsets | `VK_KHR_acceleration_structure` + `VK_KHR_ray_query`, with acceleration structures accepted as a mutable descriptor type; `minAccelerationStructureScratchOffsetAlignment` (0 when unsupported) | Raytracing tier 1.1; 256 bytes |
+| `samplerMinMax` | Whether [`Reduction::eMin` and `Reduction::eMax` samplers](writeSamplers.md) are supported | `samplerFilterMinmax` (Vulkan 1.2) | `D3D12_OPTIONS::TiledResourcesTier` at least 2 |
+| `int64BufferAtomics` | Whether 64-bit integer atomics (`InterlockedAdd`, `InterlockedMin`, … on `uint64_t`/`int64_t`) are supported on buffers reached through the descriptor heap ([P105](../design-notes/decisions.md#p105)) | `shaderBufferInt64Atomics` and `shaderInt64` | `D3D12_OPTIONS11::AtomicInt64OnDescriptorHeapResourceSupported` and `D3D12_OPTIONS1::Int64ShaderOps` |
+| `int64SharedAtomics` | Whether 64-bit integer atomics are supported on `groupshared` memory ([P105](../design-notes/decisions.md#p105)) | `shaderSharedInt64Atomics` and `shaderInt64` | `D3D12_OPTIONS9::AtomicInt64OnGroupSharedSupported` and `Int64ShaderOps` |
+| `workGraphs` | Whether [work graphs](workgraphs.md) are supported | Never (D3D12 only) | `D3D12_OPTIONS21::WorkGraphsTier` at least 1.0 |
+| `depthResolveModes`, `stencilResolveModes` | Bitmask of supported depth and stencil [resolve](resolve.md) modes, with one bit per mode via `resolveModeBit(mode)` | `VkPhysicalDeviceDepthStencilResolveProperties` | Programmable sample positions tier 2: depth average/min/max, stencil min/max |
 
-A shader that uses 64-bit atomics where `int64BufferAtomics` or `int64SharedAtomics` is false
-is a **programmer error** at pipeline creation in validation builds: RI reads it from the DXIL
-on D3D12 and names the stage, and the Vulkan validation layer reports it
-([P105](../design-notes/decisions.md#p105)).
+If a shader uses 64-bit integer atomics when `int64BufferAtomics` or `int64SharedAtomics` is
+`false`, pipeline creation fails with a **programmer error** in validation builds. On D3D12,
+RI reads the atomic usage from the DXIL bytecode and names the offending shader stage; on
+Vulkan, the Vulkan validation layer reports the violation ([P105](../design-notes/decisions.md#p105)).
 
 ## Signature
 
@@ -63,24 +64,30 @@ on D3D12 and names the stage, and the Vulkan validation layer reports it
 
 === "D3D12"
 
-    The heap limits are fixed by resource binding tier 3
+    The descriptor heap limits are fixed by resource binding tier 3
     (`D3D12_MAX_SHADER_VISIBLE_DESCRIPTOR_HEAP_SIZE_TIER_2`,
-    `D3D12_MAX_SHADER_VISIBLE_SAMPLER_HEAP_SIZE`); a root signature holds 64 32-bit values;
-    `gpuUploadMemory` is `D3D12_FEATURE_DATA_D3D12_OPTIONS16::GPUUploadHeapSupported`.
-    The timestamp frequency belongs to a queue: RI asks its graphics queue.
+    `D3D12_MAX_SHADER_VISIBLE_SAMPLER_HEAP_SIZE`). A root signature holds up to 64 32-bit
+    values (256 bytes). `gpuUploadMemory` comes from
+    `D3D12_FEATURE_DATA_D3D12_OPTIONS16::GPUUploadHeapSupported`. Because timestamp frequency
+    belongs to a command queue in D3D12, RI queries its graphics queue.
 
 ## Rules and errors
 
-- A heap larger than the limits is a **programmer error** at
+- Requesting a descriptor heap with more resource or sampler slots than
+  `maxResourceDescriptors` or `maxSamplerDescriptors` is a **programmer error** in
   [`createDescriptorHeap`](descriptorHeap.md).
-- A shader with more root data than `maxRootDataSize` fails
-  [`createComputePipeline`](pipeline.md) with an **unsupported** error.
-- `eGPUUpload` memory without `gpuUploadMemory` is an **unsupported** error.
-- A buffer view larger than `maxBufferViewSize` or `maxConstantViewSize` is a **programmer
-  error** at [`writeDescriptors`](writeDescriptors.md) in validation builds.
-- `timestampFrequency` is a device value while RI has one queue; it will move to the queue when
-  queues are added ([P71](../design-notes/decisions.md#p71)). Only differences of timestamps
-  are meaningful.
+- A pipeline or work graph whose shaders declare more root data than `maxRootDataSize` fails
+  [`createComputePipeline`](pipeline.md), [`createGraphicsPipeline`](graphicsPipeline.md), or
+  [`createWorkGraph`](workgraphs.md) with an **unsupported** error.
+- Allocating [`MemoryKind::eGPUUpload`](memory.md) when `gpuUploadMemory` is `false` fails
+  [`allocateMemory`](memory.md) with an **unsupported** error.
+- Writing a buffer view larger than `maxBufferViewSize` (for read or read-write views) or
+  `maxConstantViewSize` (for constant buffer views) is a **programmer error** in
+  [`writeDescriptors`](writeDescriptors.md) in validation builds.
+- `timestampFrequency` is stored on `DeviceLimits` while RI has only a single queue; it will
+  move to the queue type when multiple queues are added
+  ([P71](../design-notes/decisions.md#p71)). Only differences between timestamps are
+  meaningful.
 
 ## Related decisions
 

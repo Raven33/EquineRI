@@ -9,36 +9,42 @@ backends) ([P2](../design-notes/decisions.md#p2), [P14](../design-notes/decision
 === "Linux"
 
     - CMake 3.25 or newer, and Ninja.
-    - clang and **clang-tidy** (every build runs clang-tidy, and configuring fails without it).
-    - The Vulkan headers and loader (your distribution's `vulkan-headers` and
-      `vulkan-icd-loader`, or the Vulkan SDK).
-    - For debug builds: the Khronos validation layer (`vulkan-validation-layers`, or the
-      Vulkan SDK). Debug builds stop with an *unsupported* error if it is missing.
+    - clang and **clang-tidy** (every standalone build runs clang-tidy, and configuring fails
+      if it is missing).
+    - The Vulkan loader (your distribution's `vulkan-icd-loader`, or the Vulkan SDK). The
+      Vulkan headers are included as a git submodule.
+    - For validation builds (`clang-debug`, or any build with `EQUINE_VALIDATION=ON`): the
+      Khronos validation layer (`vulkan-validation-layers`, or the Vulkan SDK). Creating a
+      device stops with an *unsupported* error if `VK_LAYER_KHRONOS_validation` is missing.
     - A GPU driver with Vulkan 1.3, to run the GPU tests.
 
 === "Windows"
 
     - CMake 3.25 or newer, Ninja, and LLVM (clang-cl and clang-tidy).
-    - The Vulkan SDK (headers, loader, and the validation layer for debug builds).
-    - The Windows SDK. The **Agility SDK** (the newer D3D12 runtime) is downloaded by CMake
-      at configure time, so you do not install it
+    - The Vulkan SDK (for the Vulkan loader, and the validation layer in validation builds).
+      The Vulkan headers are included as a git submodule.
+    - The Windows SDK. CMake downloads the **Agility SDK** (the newer D3D12 runtime) at
+      configure time, so you do not install it yourself
       ([P55](../design-notes/decisions.md#p55)).
     - A GPU driver with Vulkan 1.3 and D3D12 shader model 6.6, to run the GPU tests.
 
-Configuring also downloads one pinned DirectX Shader Compiler release, used to build the test
-shaders ([P93](../design-notes/decisions.md#p93)). Both downloads are checked against a
-SHA-256 hash, so the first configure needs network access.
+Configuring also downloads one pinned DirectX Shader Compiler (DXC) release to build the
+test shaders ([P93](../design-notes/decisions.md#p93)). The DXC download and the Windows
+Agility SDK download are each checked against a SHA-256 hash, so the first configure needs
+network access.
 
 ## 2. Get the sources
 
-The Vulkan function loader, volk, is a git submodule ([P89](../design-notes/decisions.md#p89)):
+The Vulkan function loader `volk` ([P89](../design-notes/decisions.md#p89)) and the other
+third-party dependencies (`Vulkan-Headers`, `SPIRV-Reflect`, and `glfw`) are git
+submodules:
 
 ```text
 git clone --recursive <repository URL>
 ```
 
-In an existing clone, fetch it with `git submodule update --init`. Configuring stops with a
-clear message if it is missing.
+In an existing clone, fetch them with `git submodule update --init --recursive`. Configuring
+stops with an error telling you which submodule is missing if any have not been fetched.
 
 ## 3. Configure and build with a preset
 
@@ -79,19 +85,19 @@ developer prompt works).
 ctest --preset clang-debug
 ```
 
-(`clangcl-debug` on Windows.) The tests come in two groups:
+On Windows, use `clangcl-debug` instead of `clang-debug`. The tests come in two groups:
 
-- **GPU-free tests** (`ri.*`): the error channel, validation checks, and the like. They run
-  anywhere, including machines without a GPU.
-- **GPU tests** (`vk.*`, `d3d12.*`): they list GPUs and create devices on your real GPU.
-  They carry the label `gpu`, so you can skip them:
+- **GPU-free tests** (`ri.*`): test the error channel, validation checks, and DXIL parsing.
+  They run anywhere, including machines without a GPU.
+- **GPU tests** (`vk.*`, `d3d12.*`): list GPUs and create devices on your real GPU. They
+  carry the `gpu` label, so you can skip them with:
 
 ```text
 ctest --preset clang-debug -LE gpu
 ```
 
-Some tests abort on purpose (for example, the one that checks what an error message looks
-like). They still pass: CTest checks the message they print.
+Some tests abort on purpose (for example, to check what an error message looks like). They
+still pass because CTest checks the message they print.
 
 ## 5. Use RI in your own code
 

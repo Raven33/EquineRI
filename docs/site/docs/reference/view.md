@@ -6,36 +6,47 @@ symbols: [RI::createView, RI::destroyView, RI::TextureView, RI::TextureViewDesc,
 
 ## What it does
 
-A **view** names part of a texture, in one format: a mip range, a layer range and an aspect
-([P73](../design-notes/decisions.md#p73)). Everything that uses a texture takes a view:
+A **view** (`RI::TextureView`) selects part of a texture—a mip range, a layer or depth-slice
+range, and an aspect—interpreted in a single format ([P73](../design-notes/decisions.md#p73)).
+Operations on textures take a view rather than a texture directly, including
 [rendering attachments](cmdBeginRendering.md), [descriptors](writeDescriptors.md),
-[clears](cmdClear.md), [discards](cmdDiscard.md).
+[clears](cmdClear.md), and [discards](cmdDiscard.md).
 
-Every texture already has `texture.view`, the whole texture in its own format. For anything
-else, `RI::createView(device, texture, desc)` creates a view once, and
-`RI::destroyView(device, view)` destroys it. RI keeps no hidden cache of views and creates none
-behind your back.
+Every texture already comes with `texture.view`, which covers the whole texture in its own
+format. When you need a subset of mips, layers, or aspects, or a different format, call
+`RI::createView(device, texture, desc)` once to create a view, and
+`RI::destroyView(device, view)` to destroy it when you are done. RI keeps no hidden cache of
+views and never creates them implicitly.
 
-The description, all optional:
+All fields in `TextureViewDesc` are optional (a default-initialized `TextureViewDesc` selects
+the whole texture in its own format):
 
-- `format`: `eUndefined` (default) means the texture's format; any other must be the texture's
-  format or one of its `viewFormats` ([P74](../design-notes/decisions.md#p74));
-- `baseMip`, `mipCount`: the mips, `kAllMips` (default) meaning "to the last mip";
-- `baseLayer`, `layerCount`: the array layers, `kAllLayers` (default) meaning "to the last".
-  For a [3D texture](texture.md#shapes) they are depth slices of the view's first mip, which
-  only render targets use; a view of some slices covers one mip. A cube texture's view
-  covering whole cubes reads as a cube ([shapes](texture.md#shapes));
-- `aspect`: what of a depth-stencil texture the view covers.
+- `format`: `Format::eUndefined` (default) uses the texture's own format. Any other format must
+  be the texture's format or one listed in its `TextureDesc::viewFormats`
+  ([P74](../design-notes/decisions.md#p74)).
+- `baseMip`, `mipCount`: the mip range starting at `baseMip` (default `0`). `kAllMips`
+  (default) selects every mip from `baseMip` to the last mip of the texture.
+- `baseLayer`, `layerCount`: the array layer range starting at `baseLayer` (default `0`).
+  `kAllLayers` (default) selects every layer from `baseLayer` to the end.
+    - For a [3D texture](texture.md#shapes), `baseLayer` and `layerCount` select depth slices
+      of the view's first mip (`baseMip`). Only render targets use this slice range (shader
+      views always access the whole volume), and a view that selects a subset of depth slices
+      must cover only one mip (`mipCount = 1`).
+    - For a cube texture, a view whose layer range starts on a multiple of 6 and covers a
+      non-zero multiple of 6 layers (whole cubes) reads in shaders as a cube or cube array;
+      any other layer range reads as a 2D array ([shapes](texture.md#shapes)).
+- `aspect`: which part of a texture the view covers.
 
 | `Aspect` | Covers |
 |---|---|
-| `eDefault` | color for color formats; depth **and** stencil for depth-stencil formats |
-| `eColor` | color (color formats only) |
-| `eDepth` | depth only |
-| `eStencil` | stencil only (formats with stencil) |
+| `eDefault` | Color for color formats; depth **and** stencil for depth-stencil formats (depth only if the format has no stencil) |
+| `eColor` | Color (color formats only) |
+| `eDepth` | Depth only (depth formats only) |
+| `eStencil` | Stencil only (formats with stencil only) |
 
-The returned `RI::TextureView` tells its `format`, `width` and `height` (of its first mip: a
-view of mip 2 of a 1024×1024 texture is 256×256) and `samples`.
+The returned `RI::TextureView` exposes `format`, `width`, `height`, and `samples`. `width`
+and `height` are the dimensions of the view's first mip (`baseMip`), clamped to at least 1—for
+example, a view starting at mip 2 of a 1024×1024 texture has `width = 256` and `height = 256`.
 
 ## Signature
 
@@ -77,10 +88,13 @@ view of mip 2 of a 1024×1024 texture is 256×256) and `samples`.
     --8<-- "snippets/vulkan/textures.cpp:create-views"
     ```
 
-    What to watch for: Vulkan images have no view of their own. A view in another format
-    needs an image created with `MUTABLE_FORMAT` (and preferably a format list); a view whose
-    format cannot be stored to (sRGB) must drop the storage usage with
-    `VkImageViewUsageCreateInfo`, which RI does for you.
+    What to watch for: Unlike RI textures, a `VkImage` has no built-in default view; you must
+    create a `VkImageView` for every use. Creating a view in a different format requires
+    `VK_IMAGE_CREATE_MUTABLE_FORMAT_BIT` on the image (and preferably
+    `VkImageFormatListCreateInfo` so drivers can keep compression). If the view's format does
+    not support a usage the image has (for example, sRGB formats cannot be used as storage
+    images), you must drop that usage with `VkImageViewUsageCreateInfo`—RI handles this
+    automatically.
 
 === "D3D12"
 
@@ -92,24 +106,34 @@ view of mip 2 of a 1024×1024 texture is 256×256) and `samples`.
     --8<-- "snippets/d3d12/textures.cpp:write-descriptors"
     ```
 
-    What to watch for: D3D12 has no view objects, only descriptors: render-target and
-    depth-stencil views in CPU-only heaps, shader views in the shader-visible heap. An RI view
-    holds the RTV and DSV descriptors its texture's usage allows (two DSVs: writable and
-    read-only); shader descriptors are written by `writeDescriptors`.
+    What to watch for: D3D12 has no separate view objects, only descriptors: render-target
+    views (RTVs) and depth-stencil views (DSVs) live in CPU-only descriptor heaps, while shader
+    resource views (SRVs) and unordered access views (UAVs) live in shader-visible heaps. When
+    you call `createView`, RI allocates and creates the RTV or DSV descriptors allowed by the
+    texture's usage (two DSVs for depth-stencil textures: one writable and one read-only).
+    Shader descriptors (SRVs and UAVs) are written later by
+    [`writeDescriptors`](writeDescriptors.md).
 
 ## Rules and errors
 
-- A format that is neither the texture's nor in its `viewFormats` is a **programmer error**,
-  in every build: `createView: format ... is not the texture's format or one of its
-  viewFormats (P74)`.
+- A format that is neither the texture's format nor listed in its `viewFormats` is a
+  **programmer error** in every build: `createView: format ... is not the texture's format or
+  one of its viewFormats (P74)`.
 - In validation builds, a view format must have the same size per texel as the texture's
-  format, and the mip and layer ranges must be inside the texture (**programmer error**).
-- An aspect the format does not have (`eDepth` of a color texture) is a **programmer error**.
-- Shaders cannot read a view with both depth and stencil: create one with `Aspect::eDepth` or
-  `Aspect::eStencil` (`writeDescriptors` reports it on Vulkan).
-- An attachment view covers one mip. Use views with `mipCount = 1` as attachments.
-- Destroy the views you created before their texture, and only when the GPU no longer uses
-  them. Do not destroy `texture.view`: `destroyTexture` does.
+  format (**programmer error**). On Vulkan, validation builds also check that `mipCount` and
+  `layerCount` are non-zero and that the mip and layer ranges lie within the texture
+  (**programmer error**).
+- For a 3D texture, a view that selects a subset of depth slices must cover one mip
+  (`mipCount = 1`; **programmer error** in validation builds).
+- Requesting an aspect the format does not have (such as `Aspect::eDepth` on a color texture)
+  is a **programmer error** (reported on Vulkan).
+- Shaders cannot read a view that includes both depth and stencil: create a view with
+  `Aspect::eDepth` or `Aspect::eStencil` instead (`writeDescriptors` reports a **programmer
+  error** on Vulkan if both are present).
+- A rendering attachment view must cover a single mip (`mipCount = 1`).
+- Destroy every view you created with `RI::destroyView` before destroying its texture, and
+  only after the GPU has finished using it. Do not pass `texture.view` to `RI::destroyView`;
+  `RI::destroyTexture` destroys it automatically.
 
 ## Related decisions
 

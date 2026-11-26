@@ -13,9 +13,9 @@ Features RI v1 does not have at all, with what to do instead, are listed at the 
 |---|---|---|---|
 | `VkInstance` | `IDXGIFactory` | — | Hidden: each device makes its own ([P92](../design-notes/decisions.md#p92)). |
 | `VkPhysicalDevice` | `IDXGIAdapter` | [`RI::Gpu`](../reference/Gpu.md), [`listGpus`](../reference/listGpus.md) | A portable description; `gpu.id` is the device UUID / adapter LUID. |
-| `VkDevice` | `ID3D12Device` | [`RI::Device`](../reference/createDevice.md) | Every feature the GPU reports is on; RI enables the extensions it uses. |
+| `VkDevice` | `ID3D12Device` | [`RI::Device`](../reference/createDevice.md) | Every feature the GPU reports is enabled (except robustness and capture/replay), along with the extensions RI uses. |
 | Features, properties, limits | `CheckFeatureSupport` | [`device.limits`](../reference/DeviceLimits.md) | Flags for asymmetric features and the limits RI needs ([P11](../design-notes/decisions.md#p11)). |
-| `vkGetPhysicalDeviceFormatProperties` | `CheckFeatureSupport(FORMAT_SUPPORT)` | [`formatSupported`](../reference/formatSupported.md) | Per format and usage. |
+| `vkGetPhysicalDeviceFormatProperties` | `CheckFeatureSupport(FORMAT_SUPPORT)` | [`formatSupported`](../reference/formatSupported.md) | Per format, usage, and sample count. |
 | `VkQueue` (graphics) | `ID3D12CommandQueue` (direct) | `device.graphicsQueue` | One queue in v1 ([P37](../design-notes/decisions.md#p37)). |
 | Validation layer, GPU-AV | Debug layer, GBV | `EQUINE_VALIDATION` builds | Both turned on with RI's own checks ([P21](../design-notes/decisions.md#p21)). |
 
@@ -25,15 +25,15 @@ Features RI v1 does not have at all, with what to do instead, are listed at the 
 |---|---|---|---|
 | `VkDeviceMemory` | `ID3D12Heap` | [`RI::Memory`](../reference/memory.md) | A block of one [memory kind](memory.md); you place resources in it ([P31](../design-notes/decisions.md#p31)). |
 | Memory types (`DEVICE_LOCAL`, `HOST_VISIBLE`, …) | Heap types (`DEFAULT`, `UPLOAD`, `READBACK`, `GPU_UPLOAD`) | `MemoryKind` (`eGPU`, `eUpload`, `eReadback`, `eGPUUpload`) | RI picks the native type per kind ([P32](../design-notes/decisions.md#p32)). |
-| `vkMapMemory` | `ID3D12Resource::Map` | `memory.mapped`, `buffer.mapped` | CPU kinds stay mapped for their lifetime ([P33](../design-notes/decisions.md#p33)). |
+| `vkMapMemory` | `ID3D12Resource::Map` | `memory.mapped`, `buffer.mapped` | Every kind except `eGPU` (`eUpload`, `eReadback`, `eGPUUpload`) stays mapped for its lifetime ([P33](../design-notes/decisions.md#p33)). |
 | `vkGet*MemoryRequirements` | `GetResourceAllocationInfo` | [`bufferRequirements`](../reference/bufferRequirements.md), [`textureRequirements`](../reference/textureRequirements.md) | Size, alignment, and the kinds that can hold it. |
 | `VkBuffer` + `vkBindBufferMemory` | `CreatePlacedResource` (buffer) | [`RI::Buffer`](../reference/buffer.md) | Placed at an offset you choose; always has a GPU address. |
 | `vkGetBufferDeviceAddress` | `GetGPUVirtualAddress` | `buffer.gpuAddress` | Always available ([P61](../design-notes/decisions.md#p61)). |
 | `VkImage` + `vkBindImageMemory` | `CreatePlacedResource` (texture) | [`RI::Texture`](../reference/texture.md) | Usage flags decide its hidden resting layout ([P58](../design-notes/decisions.md#p58)). |
-| Buffer and image usage flags | Resource flags | `BufferUsage`, `TextureUsage` | Explicit; also select the resting layout. |
+| Buffer and image usage flags | Resource flags | `BufferUsage`, `TextureUsage` | Explicit; `TextureUsage` also selects the texture's resting layout. |
 | `VK_IMAGE_TYPE_3D`, `CUBE_COMPATIBLE` | `TEXTURE3D`, `TEXTURECUBE` views | `TextureShape::e3D`, `eCube` | Cubes are 6 layers per cube; views of whole cubes read as cubes ([shapes](../reference/texture.md#shapes)). |
 | `VkImageView` | SRV / UAV / RTV / DSV | [`RI::TextureView`](../reference/view.md) | One view object; RI makes the RTV/DSV descriptors it needs ([P73](../design-notes/decisions.md#p73)). |
-| Dedicated allocation | Committed resource | — | Not in RI; allocate a block for the one resource. |
+| Dedicated allocation | Committed resource | — | Not in RI; allocate an `RI::Memory` block for that single resource. |
 | Sparse binding | Reserved resources | — | Not in v1 (F1). |
 
 ## Descriptors and binding
@@ -47,7 +47,7 @@ Features RI v1 does not have at all, with what to do instead, are listed at the 
 | Uniform buffer | CBV | `RI::ConstantBufferView` | |
 | Acceleration structure descriptor | SRV (raytracing AS) | `RI::AccelerationStructureView` | |
 | `VkSampler` | Sampler descriptor | `RI::SamplerDesc`, [`writeSamplers`](../reference/writeSamplers.md) | No sampler object: the description goes into a sampler-heap slot; Vulkan samplers are cached per description. |
-| `vkCmdBindDescriptorSets` | `SetDescriptorHeaps` | [`cmdSetHeap`](../reference/cmdSetHeap.md) | Before the first pipeline ([P94](../design-notes/decisions.md#p94)). |
+| `vkCmdBindDescriptorSets` | `SetDescriptorHeaps` | [`cmdSetHeap`](../reference/cmdSetHeap.md) | Call before the first `cmdSetPipeline` in the command list ([P94](../design-notes/decisions.md#p94)). |
 | Push constants | Root constants | **Root data**, [`cmdSetRootData`](../reference/cmdSetRootData.md) | Declared in the shader with `EQ_ROOT_DATA` ([root data](root-data.md)). |
 | `VkPipelineLayout` | Root signature | — | Built by RI from the shader ([P44](../design-notes/decisions.md#p44)). |
 | Bound vertex buffers | Vertex buffer views | — | Vertex pulling: read vertices from buffers in the shader ([P39](../design-notes/decisions.md#p39)). |
@@ -63,7 +63,7 @@ Features RI v1 does not have at all, with what to do instead, are listed at the 
 | Mesh / task pipeline | Mesh shader PSO | `createGraphicsPipeline` with task and mesh shaders | `device.limits.meshShaders`. |
 | Tessellation, geometry shaders | HS, DS, GS | `hull`, `domain`, `geometry` in `GraphicsPipelineDesc` | `device.limits.tessellation`, `geometryShaders` ([P102](../design-notes/decisions.md#p102)). |
 | Polygon mode, depth bias, depth clamp | `FillMode`, `DepthBias`, `DepthClipEnable` | `fill`, `depthBias`, `depthClamp` | Fixed in the pipeline. |
-| Dynamic state | Command-list state | — | Fixed in the pipeline ([P38](../design-notes/decisions.md#p38)), except the viewport, scissor and stencil reference: they come from the attachments and the pipeline until [`cmdSetViewport`, `cmdSetScissor`, `cmdSetStencilReference`](../reference/cmdSetViewport.md) change them. |
+| Dynamic state | Command-list state | — | Fixed in the pipeline ([P38](../design-notes/decisions.md#p38)), except viewport, scissor, and stencil reference: viewport and scissor start at the attachment size and stencil reference starts at the pipeline's value until [`cmdSetViewport`, `cmdSetScissor`, `cmdSetStencilReference`](../reference/cmdSetViewport.md) override them. |
 | Pipeline cache | Pipeline library | — | Not in RI. |
 | `vkCmdBindPipeline` | `SetPipelineState` + root signature | [`cmdSetPipeline`](../reference/cmdSetPipeline.md) | |
 
@@ -71,7 +71,7 @@ Features RI v1 does not have at all, with what to do instead, are listed at the 
 
 | Vulkan | D3D12 | RI | How RI maps it |
 |---|---|---|---|
-| `VkCommandPool` + `VkCommandBuffer` | Allocator + command list | [`RI::CommandList`](../reference/commandList.md) | One pool each; record, submit once, reset after it completes ([P56](../design-notes/decisions.md#p56)). |
+| `VkCommandPool` + `VkCommandBuffer` | Allocator + command list | [`RI::CommandList`](../reference/commandList.md) | Each `CommandList` owns its own pool; record, submit once, and reset after its timeline point is reached ([P56](../design-notes/decisions.md#p56)). |
 | Secondary command buffers | Bundles | — | Not in RI. |
 | `vkQueueSubmit2` | `ExecuteCommandLists` + `Signal` | [`submit`](../reference/submit.md) | Returns a [timeline point](timeline.md). |
 | Timeline semaphore | Fence | `RI::TimelinePoint`, `wait`, `isReached` | One timeline per queue ([P20](../design-notes/decisions.md#p20)). |
@@ -102,18 +102,18 @@ Features RI v1 does not have at all, with what to do instead, are listed at the 
 | `vkCmdCopyBuffer` | `CopyBufferRegion` | [`cmdCopyBuffer`](../reference/cmdCopyBuffer.md) | |
 | `vkCmdCopyBufferToImage` / `ImageToBuffer` | `CopyTextureRegion` (footprint) | [`cmdCopyBufferToTexture`, `cmdCopyTextureToBuffer`](../reference/copies.md), `copyLayout` | `copyLayout` gives the row pitch both backends accept. |
 | `vkCmdCopyImage` | `CopyTextureRegion` | `cmdCopyTexture` | |
-| `VkQueryPool` | `ID3D12QueryHeap` | [`RI::QueryPool`](../reference/queryPool.md) | Timestamps, occlusion, pipeline statistics. |
+| `VkQueryPool` | `ID3D12QueryHeap` | [`RI::QueryPool`](../reference/queryPool.md) | Timestamps, occlusion, pipeline statistics, and mesh statistics or primitives. |
 | `vkCmdWriteTimestamp2` | `EndQuery(TIMESTAMP)` | [`cmdWriteTimestamp`](../reference/timestamps.md) | |
 | `vkCmdCopyQueryPoolResults` | `ResolveQueryData` | `cmdResolveQueries` | Into a buffer you own. |
 | `vkCmdDraw*Indirect(Count)` | `ExecuteIndirect` | [`cmdExecuteIndirect`](../reference/indirect.md) | Level 1. |
-| `VK_EXT_device_generated_commands` | `ExecuteIndirect` with root constants | `cmdExecuteIndirectWithRootData` | Level 2: root data per draw; scratch is yours (`indirectScratchRequirements`). |
+| `VK_EXT_device_generated_commands` | `ExecuteIndirect` with root constants | `cmdExecuteIndirectWithRootData` | Level 2: root data per indirect command; you supply the scratch buffer (`indirectScratchRequirements`). |
 
 ## Ray tracing and work graphs
 
 | Vulkan | D3D12 | RI | How RI maps it |
 |---|---|---|---|
 | `VkAccelerationStructureKHR` | Acceleration structure in a buffer | [`RI::AccelerationStructure`](../reference/raytracing.md) | Placed in your memory. |
-| `vkCmdBuildAccelerationStructuresKHR` | `BuildRaytracingAccelerationStructure` | `cmdBuildBlas`, `cmdBuildTlas` | With update; scratch is yours. |
+| `vkCmdBuildAccelerationStructuresKHR` | `BuildRaytracingAccelerationStructure` | `cmdBuildBlas`, `cmdBuildTlas` | Supports in-place updates; you supply the scratch buffer. |
 | Ray query (`VK_KHR_ray_query`) | Inline ray tracing (tier 1.1) | `RayQuery` in any shader | Inline only ([P49](../design-notes/decisions.md#p49)). |
 | Ray tracing pipelines, SBT | State objects, shader tables | — | Not in v1. |
 | (`VK_AMDX_shader_enqueue`) | Work graphs | [`RI::WorkGraph`](../reference/workgraphs.md) | D3D12 only ([P50](../design-notes/decisions.md#p50)). |
@@ -145,6 +145,6 @@ What a Vulkan or D3D12 program may use that RI v1 does not offer. "Native" means
 | `vkCmdBlitImage`, mip generation | — | A compute or pixel shader that downsamples; [`cmdCopyTexture`](../reference/copies.md) copies at the same size only. |
 | Specialization constants | — | Root data, or `#define`s with the [shader compiler helper](../helpers/shader-compiler.md). |
 | Multiview, viewport arrays | View instancing, viewport arrays | One viewport per draw: [`cmdSetViewport`](../reference/cmdSetViewport.md) between draws, or one section per view. |
-| Recording on several threads | Recording on several threads | One thread in v1 ([timeline](timeline.md), [P56](../design-notes/decisions.md#p56)). |
+| Recording on several threads | Recording on several threads | One device thread records and submits in v1 ([threads](threads.md), [timeline](timeline.md), [P56](../design-notes/decisions.md#p56)). |
 | Compute and transfer queues | Compute and copy queues | The graphics queue only ([P37](../design-notes/decisions.md#p37)). |
 | Ray tracing pipelines | State objects | Inline ray queries ([P49](../design-notes/decisions.md#p49)). |

@@ -10,12 +10,13 @@ In many engines, "create a buffer" also finds memory for it. RI splits this in t
 
 A buffer owns no memory; it is a view of part of a block. This lets you write your own
 allocator (one large block, sub-allocated however you like), and place two resources at the
-same offset when they are never used at the same time (*aliasing*). Allocating memory for each
-buffer automatically is a helper, built on these two calls ([P41](../design-notes/decisions.md#p41)).
+same offset when they are never used at the same time (*aliasing*). A separate helper built on
+these two calls allocates memory for each buffer automatically
+([P41](../design-notes/decisions.md#p41)).
 
 To place a buffer you need its size and alignment, which depend on the GPU and the usage:
 [`RI::bufferRequirements`](../reference/bufferRequirements.md) gives both. Every buffer fits
-every memory kind, so you never have to match buffers to memory types.
+every available memory kind, so you never have to match buffers to memory types.
 
 ```cpp
 --8<-- "snippets/ri/compute.cpp:requirements"
@@ -51,21 +52,21 @@ using it; allocating it elsewhere reports an **unsupported** error.
 |---|---|---|
 | `eGPU` | `DEVICE_LOCAL`, preferably not `HOST_VISIBLE` | `DEFAULT` |
 | `eUpload` | `HOST_VISIBLE \| HOST_COHERENT`, preferably neither `DEVICE_LOCAL` nor `HOST_CACHED` | `UPLOAD` |
-| `eReadback` | `HOST_VISIBLE \| HOST_COHERENT`, preferably `HOST_CACHED`, not `DEVICE_LOCAL` | `READBACK` |
+| `eReadback` | `HOST_VISIBLE \| HOST_COHERENT`, preferably `HOST_CACHED` and not `DEVICE_LOCAL` | `READBACK` |
 | `eGPUUpload` | `DEVICE_LOCAL \| HOST_VISIBLE \| HOST_COHERENT`, on the largest device-local heap | `GPU_UPLOAD` |
 
 On Vulkan, RI picks one memory type per kind when the device is created, among the types
 that accept buffers. It never uses AMD's device-coherent or uncached types, protected memory,
 or lazily allocated memory ([P94](../design-notes/decisions.md#p94)). On D3D12, memory is an
-`ID3D12Heap`; buffers are placed in it with `CreatePlacedResource2`. Which native memory pool
-each kind uses matters for budgets, which RI does not track
-([P66](../design-notes/decisions.md#p66)).
+`ID3D12Heap`; buffers are placed in it with `CreatePlacedResource2`. Knowing which native memory
+pool each kind uses matters when you manage memory budgets yourself, because RI does not track
+budgets ([P66](../design-notes/decisions.md#p66)).
 
 ## Mapping: always on, never flushed
 
 Memory of every kind except `eGPU` is **mapped once, when it is allocated**, and stays mapped
 until it is freed ([P33](../design-notes/decisions.md#p33)). `memory.mapped` is the CPU address
-of the block, and `buffer.mapped` the address of a buffer placed in it (`memory.mapped +
+of the block, and `buffer.mapped` is the address of a buffer placed in it (`memory.mapped +
 offset`). There is no map or unmap call, and no flush or invalidate: RI chooses coherent memory.
 
 ```cpp
@@ -82,7 +83,7 @@ Two rules:
 
 ## GPU addresses
 
-Every buffer has a 64-bit **GPU address**, `buffer.gpuAddress`, always
+Every buffer always has a 64-bit **GPU address** in `buffer.gpuAddress`
 ([P61](../design-notes/decisions.md#p61)). Shaders can read through it with buffer pointers,
 and GPU-built tables (acceleration-structure instances, work-graph inputs, your own
 virtual-memory tables) store it. On Vulkan this means every memory block is allocated with
@@ -113,7 +114,7 @@ virtual-memory tables) store it. On Vulkan this means every memory block is allo
 
     What to watch for: memory types differ per GPU, so you search for one with the properties
     you need among those the resource accepts (`memoryTypeBits`). Without
-    `HOST_COHERENT`, CPU writes need `vkFlushMappedMemoryRanges` and CPU reads
+    `HOST_COHERENT`, CPU writes need `vkFlushMappedMemoryRanges` and CPU reads need
     `vkInvalidateMappedMemoryRanges`.
 
 === "D3D12"

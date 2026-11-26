@@ -2,16 +2,20 @@
 
 ## What it does
 
-`<RI/Helpers/FrameRing.hpp>` keeps N command lists (two by default) and uses them in turn,
-so the CPU records frame n + 1 while the GPU runs frame n ([P20](../design-notes/decisions.md#p20)).
+`<RI/Helpers/FrameRing.hpp>` provides `RI::Helpers::FrameRing`, which keeps `framesInFlight`
+`CommandList` objects (`2` by default) and cycles through them so the CPU can record frame `n + 1`
+while the GPU executes frame `n` ([P20](../design-notes/decisions.md#p20)).
 
-- `beginFrame` waits only when the list it reuses is still in flight, resets it and begins
-  recording.
-- `endFrame` ends it, submits it on the graphics queue and returns its `TimelinePoint`.
-- `frameIndex(ring)` (0 .. N - 1) picks your per-frame copy of anything the CPU writes
-  while the GPU may still read the previous one (upload buffers, root data arrays).
+- `beginFrame` waits on `device.graphicsQueue` only if the next `CommandList` is still in flight
+  on the GPU, resets it, begins recording, and returns a reference to it.
+- `endFrame` ends recording, submits the `CommandList` on `device.graphicsQueue`, advances to the
+  next slot, and returns the submission's `TimelinePoint`.
+- `frameIndex(ring)` returns the current slot index (`0` to `framesInFlight - 1`). Use it to pick
+  your per-frame copy of data that the CPU writes while the GPU may still be reading an earlier
+  frame's copy (such as upload buffers or root data arrays).
 
-Swapchain acquire and present stay yours ([swapchain](../reference/swapchain.md)).
+Acquiring and presenting swapchain images remain your responsibility
+([swapchain](../reference/swapchain.md)).
 
 ## Example
 
@@ -21,27 +25,30 @@ Swapchain acquire and present stay yours ([swapchain](../reference/swapchain.md)
 
 ## Shutdown
 
-`destroyFrameRing` waits for every frame still in flight, then destroys the lists. Call it
-**before** destroying anything the frames used (pipelines, buffers, textures, heaps): they
-may only be destroyed once the GPU is done with them ([P20](../design-notes/decisions.md#p20)).
+`destroyFrameRing` waits on `device.graphicsQueue` for every frame still in flight, destroys the
+`CommandList` objects, and clears the ring. Call it **before** destroying anything the frames used
+(pipelines, buffers, textures, heaps), because GPU resources may only be destroyed after the GPU
+has finished using them ([P20](../design-notes/decisions.md#p20)).
 
 ```cpp
 --8<-- "snippets/ri/helpers.cpp:frame-ring-shutdown"
 ```
 
-Anything you replace while frames are in flight, such as a depth texture after the window
-was resized, follows the same rule: wait for the points `endFrame` returned (or keep the old
-one until then) before destroying it.
+Anything you replace while frames are in flight, such as a depth texture after the window is
+resized, follows the same rule: wait for the `TimelinePoint` values returned by `endFrame` (or keep
+the old resource alive until those points are reached) before destroying it.
 
 ## Rules and errors
 
-- The ring keeps a pointer to the `Device` you created it with: the device must stay at the
-  same address, and alive, until `destroyFrameRing`. Do not create the ring from a local
-  `Device` that you then copy or move elsewhere.
-- `beginFrame` twice without `endFrame`, or `endFrame` without `beginFrame`, is a
-  **programmer error**.
+- `createFrameRing` stores a pointer to the `Device` you pass in. Keep that `Device` alive and at
+  the same address until `destroyFrameRing` returns; do not create a `FrameRing` from a local
+  `Device` that you later copy or move.
+- Calling `beginFrame` twice without an intervening `endFrame`, or calling `endFrame` without an
+  active `beginFrame`, is reported as a **programmer error** (`ErrorCategory::eProgrammerError`).
 
 ## How to roll your own
 
-An array of N `CommandList` and their last `TimelinePoint`: before reusing list i,
-`wait(queue, points[i])`, then `cmdBegin`; after `cmdEnd`, `points[i] = submit(queue, list)`.
+Keep an array of `N` `CommandList` objects alongside each list's last submitted `TimelinePoint`.
+Before reusing list `i`, call `wait(queue, points[i])`, `resetCommandList(lists[i])`, and
+`cmdBegin(lists[i])`. After recording, call `cmdEnd(lists[i])` and store
+`points[i] = submit(queue, lists[i])`.

@@ -7,22 +7,24 @@ symbols: [RI::DeviceDesc, RI::Device]
 ## What they are
 
 `RI::DeviceDesc` is the **description** you pass to [`RI::createDevice`](createDevice.md).
-Today it holds one field, the GPU to open. Descriptions in RI are plain structs filled with
-C++20 designated initializers; fields you leave out keep their defaults, so new fields can be
-added later without breaking your code ([P86](../design-notes/decisions.md#p86)).
+Today it holds one field, `gpu`, which selects the GPU to open. Descriptions in RI are plain
+structs filled with C++20 designated initializers; any field you leave out keeps its default
+value, so new fields can be added later without breaking existing code
+([P86](../design-notes/decisions.md#p86)).
 
-`RI::Device` is what `createDevice` returns: a small struct with three public fields and an
-`internal` field that holds the backend's private state (you never touch `internal`):
+`RI::Device` is the struct `createDevice` returns. It has three public fields and an
+`internal` field that holds the backend's private state (never read or modify `internal`):
 
-- `gpu`: the GPU it runs on;
-- `limits`: what this device allows, see [`RI::DeviceLimits`](DeviceLimits.md);
-- `graphicsQueue`: the queue you submit command lists to, see
-  [`RI::submit`](submit.md). It is the only queue in this version
-  ([P37](../design-notes/decisions.md#p37)).
+- `gpu`: a fresh [`RI::Gpu`](listGpus.md) description of the GPU the device runs on, read
+  during device creation.
+- `limits`: what this device allows (see [`RI::DeviceLimits`](DeviceLimits.md)).
+- `graphicsQueue`: the queue you submit command lists to (see [`RI::submit`](submit.md)). It
+  is the only queue in this version ([P37](../design-notes/decisions.md#p37)).
 
-A `Device` is a **thin value** ([P81](../design-notes/decisions.md#p81)): copying it is cheap
-and every copy refers to the same device. It owns nothing in the C++ sense (no destructor),
-so you destroy it explicitly with [`RI::destroyDevice`](createDevice.md), exactly once.
+A `Device` is a **thin value** ([P81](../design-notes/decisions.md#p81)): copying it is cheap,
+and every copy refers to the same underlying device. It has no C++ destructor and owns no
+resources in the RAII sense, so you must destroy it explicitly with
+[`RI::destroyDevice`](createDevice.md) exactly once when you are done with it.
 
 ## Signature
 
@@ -42,8 +44,8 @@ build with.
 
 ## The same in native code
 
-There is no description struct for the device in RI's sense: the native equivalent of
-`DeviceDesc` is the arguments of the native create call.
+Neither Vulkan nor D3D12 has a device description struct like `RI::DeviceDesc`; the native
+equivalent is the arguments passed to the native device-creation call.
 
 === "RI"
 
@@ -53,8 +55,8 @@ There is no description struct for the device in RI's sense: the native equivale
 
 === "Vulkan"
 
-    `VkDeviceCreateInfo` plays the role of `DeviceDesc`; `VkDevice` and `VkQueue` the role of
-    `RI::Device`.
+    `VkDeviceCreateInfo` plays the role of `DeviceDesc`, and `VkDevice` and `VkQueue` play
+    the role of `RI::Device`.
 
     ```cpp
     --8<-- "snippets/vulkan/device.cpp:create-device"
@@ -63,7 +65,7 @@ There is no description struct for the device in RI's sense: the native equivale
 === "D3D12"
 
     The adapter and minimum feature level passed to `D3D12CreateDevice` play the role of
-    `DeviceDesc`; `ID3D12Device` and `ID3D12CommandQueue` the role of `RI::Device`.
+    `DeviceDesc`, and `ID3D12Device` and `ID3D12CommandQueue` play the role of `RI::Device`.
 
     ```cpp
     --8<-- "snippets/d3d12/device.cpp:create-device"
@@ -71,8 +73,10 @@ There is no description struct for the device in RI's sense: the native equivale
 
 ## Reaching the native objects
 
-The native handles behind a `Device` (the `VkDevice`, the `ID3D12Device`, the queue, ...) are
-not fields: you reach them through the backend's native header, with
+The native handles behind a `Device` (such as `VkInstance`, `VkPhysicalDevice`, `VkDevice`,
+and `VkQueue` on Vulkan, or `IDXGIFactory6`, `IDXGIAdapter1`, `ID3D12Device`, and
+`ID3D12CommandQueue` on D3D12) are not public fields. You reach them by including the
+backend's native header (`<RI/Vk/Native.hpp>` or `<RI/D3D12/Native.hpp>`) and calling
 `RI::Vk::native(device)` or `RI::D3D12::native(device)`. See
 [Native access](../native/index.md).
 
@@ -80,7 +84,7 @@ not fields: you reach them through the backend's native header, with
 
 - `DeviceDesc::gpu` must come from [`RI::listGpus`](listGpus.md); otherwise
   `createDevice` reports a **programmer error**.
-- Do not copy `internal` between devices or change it.
+- Do not modify `internal` or copy it from one `Device` to another.
 
 ## Related decisions
 

@@ -7,15 +7,17 @@ symbols: [RI::cmdSetRootData, RI::kMaxRootDataSize]
 ## What it does
 
 `RI::cmdSetRootData(cmd, data)` sets the current pipeline's [root data](../concepts/root-data.md):
-a small struct of values (heap slots, constants) that the shader declares with
-`EQ_ROOT_DATA` and that the following dispatches read. The bytes are copied into the command
-list at once.
+a small struct of values (such as descriptor heap slots and constants) that the shader
+declares with `EQ_ROOT_DATA` and that subsequent dispatches and draws read. The bytes are
+copied into the command list immediately, so you can modify or destroy the source data right
+after the call.
 
-Core takes bytes (`std::span<const std::byte>`). The typed form,
-[`RI::Helpers::cmdSetRootData(cmd, value)`](../helpers/typed-commands.md), takes the struct
-itself, sends `sizeof(value)` bytes, and checks at compile time that the size is a multiple
-of 4 and at most `kMaxRootDataSize` (256) bytes ([P107](../design-notes/decisions.md#p107)).
-To pass a struct to core, view its bytes: `std::as_bytes(std::span(&value, 1))`.
+The core function `RI::cmdSetRootData` takes raw bytes (`std::span<const std::byte>`). The
+typed helper [`RI::Helpers::cmdSetRootData(cmd, value)`](../helpers/typed-commands.md) takes
+a trivially copyable value (not a pointer or `std::span`), forwards `sizeof(value)` bytes, and
+checks at compile time that its size is a multiple of 4 and at most `RI::kMaxRootDataSize`
+(256 bytes) ([P107](../design-notes/decisions.md#p107)). To pass a struct to
+`RI::cmdSetRootData` directly, view its bytes with `std::as_bytes(std::span(&value, 1))`.
 
 ## Signature
 
@@ -65,13 +67,16 @@ The struct mirrors the shader's declaration:
 
 ## Rules and errors
 
-- Call it after [`cmdSetPipeline`](cmdSetPipeline.md): the data belongs to the current
-  pipeline. Set it again after switching pipelines.
-- In validation builds, the size must equal the shader's (`pipeline.rootDataSize`): otherwise
-  `programmer error: root data is 8 bytes, but the pipeline's shader declares 20 bytes`. A
-  pipeline whose shader declares no root data rejects any.
-- Keep the C++ struct in the same order and layout as the HLSL one; RI's compile rule uses
-  D3D12's buffer layout on both backends ([P54](../design-notes/decisions.md#p54)).
+- Call `cmdSetRootData` after [`cmdSetPipeline`](cmdSetPipeline.md), because the data belongs
+  to the current pipeline. Set it again after switching pipelines.
+- In validation builds, `data.size()` must equal the current pipeline's `pipeline.rootDataSize`.
+  A mismatch is reported as a programmer error (for example,
+  `programmer error: root data is 8 bytes, but the pipeline's shader declares 20 bytes`).
+  Calling `cmdSetRootData` when the shader declares no root data (`pipeline.rootDataSize == 0`),
+  or before any pipeline is set, is also a programmer error.
+- Keep the C++ struct members in the same order and layout as the HLSL struct; RI's shader
+  compile rule (`equine_add_shaders`) uses D3D12's constant-buffer layout on both backends
+  ([P54](../design-notes/decisions.md#p54)).
 
 ## Related decisions
 

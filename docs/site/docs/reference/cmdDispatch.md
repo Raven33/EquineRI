@@ -6,19 +6,22 @@ symbols: [RI::cmdDispatch, RI::kMaxGroupsPerDimension]
 
 ## What it does
 
-`RI::cmdDispatch(cmd, x, y, z)` runs the current compute [pipeline](cmdSetPipeline.md) on a
-grid of `x * y * z` **thread groups**. Each group has the size the shader declares with
-`[numthreads(...)]`, so the total number of threads is the product of both.
+`RI::cmdDispatch(cmd, x, y, z)` records a command to run the current compute
+[pipeline](cmdSetPipeline.md) on a 3D grid of `x * y * z` **thread groups**. Each group has the
+thread count the shader declares with `[numthreads(...)]`, so the total number of threads is
+`x * y * z` multiplied by that group size.
 
-To cover `n` items with groups of 64, round up: `(n + 63) / 64` groups. Threads past the end
-should do nothing; the shader checks its index against the count:
+To cover `n` items with 64-thread groups, round up to `(n + 63) / 64` groups. Because rounding
+up can launch extra threads past `n`, the shader checks its thread index against the item count
+and returns early:
 
 ```hlsl
 --8<-- "snippets/hlsl/doc_compute.hlsl:main"
 ```
 
-Before dispatching, set the heap, the pipeline and the root data. If the shader reads what an
-earlier command wrote, put a [barrier](cmdBarrier.md) in between.
+Call `cmdDispatch` outside rendering sections, after setting the descriptor heap, the compute
+pipeline, and the root data. If the shader reads data that an earlier command wrote, place a
+[barrier](cmdBarrier.md) before the dispatch.
 
 ## Signature
 
@@ -52,16 +55,23 @@ earlier command wrote, put a [barrier](cmdBarrier.md) in between.
 
 ## Rules and errors
 
-- Each dimension is at most `kMaxGroupsPerDimension` (65,535) groups on **every** backend
-  ([P106](../design-notes/decisions.md#p106)): D3D12's limit, which Vulkan guarantees as a
-  minimum. Vulkan GPUs often accept more in `x`; RI still refuses it, so a program tested on
-  Vulkan never breaks on D3D12. A larger dispatch is a **programmer error** in validation builds:
-  `cmdDispatch: 65536 x 1 x 1 groups; each dimension is at most 65535 on every backend`.
-  Fold large counts into rows with the [`groupGrid`](../helpers/grid.md) helper.
-- Indirect arguments ([`cmdExecuteIndirect`](indirect.md)) follow the same limit; RI cannot
+- Each dimension (`x`, `y`, and `z`) is at most `RI::kMaxGroupsPerDimension` (65,535) groups on
+  **every** backend ([P106](../design-notes/decisions.md#p106)). That matches D3D12's
+  per-dimension limit, which Vulkan guarantees as a minimum. Although Vulkan GPUs often accept
+  larger `x` counts, RI still rejects any dimension above 65,535 in validation builds so a
+  program tested on Vulkan does not break on D3D12. Exceeding this limit reports a
+  **programmer error**: `cmdDispatch: 65536 x 1 x 1 groups; each dimension is at most 65535 on
+  every backend (kMaxGroupsPerDimension); fold the count into a grid (Helpers::groupGrid)`.
+  To dispatch more than 65,535 groups, fold the count into rows with `RI::Helpers::groupGrid`
+  ([groupGrid](../helpers/grid.md)).
+- Indirect dispatches ([`cmdExecuteIndirect`](indirect.md)) must follow the same
+  `kMaxGroupsPerDimension` limit; because their arguments live in a GPU buffer, RI cannot
   check them on the CPU.
-- RI records the dispatch as it is; it checks nothing more here (the native validation layers
-  report a missing pipeline).
+- Call `cmdDispatch` on the device thread (the thread that called `createDevice`); validation
+  builds report calls from other threads as a **programmer error**.
+- Beyond the group count and thread checks, RI records the native dispatch command directly; the
+  native validation layers report mistakes such as a missing pipeline or dispatching inside a
+  rendering section.
 
 ## Related decisions
 

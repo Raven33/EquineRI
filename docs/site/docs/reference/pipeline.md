@@ -6,24 +6,27 @@ symbols: [RI::createComputePipeline, RI::destroyPipeline, RI::Pipeline, RI::Comp
 
 ## What it does
 
-A **pipeline** is a shader compiled by the driver for this GPU, with everything it needs to
-run. `RI::createComputePipeline(device, desc)` takes the compute shader's **bytecode** (SPIR-V
-on Vulkan, DXIL on D3D12; see [Compiling shaders](../concepts/shaders.md)) and returns a
-ready `RI::Pipeline` ([P38](../design-notes/decisions.md#p38)). Graphics pipelines (vertex and
-pixel shaders) are created with [`createGraphicsPipeline`](graphicsPipeline.md) and destroyed
-with the same `destroyPipeline`.
+A **pipeline** is a shader compiled by the driver for the device's GPU, paired with the
+resource layout it needs to run. `RI::createComputePipeline(device, desc)` takes the compute
+shader's **bytecode** (SPIR-V on Vulkan, DXIL on D3D12; see
+[Compiling shaders](../concepts/shaders.md)) and returns a ready `RI::Pipeline`
+([P38](../design-notes/decisions.md#p38)). Graphics pipelines are created with
+[`createGraphicsPipeline`](graphicsPipeline.md) and destroyed with the same `destroyPipeline`.
 
 Step by step:
 
-1. RI **reads the shader**: it checks the entry point `main`, that it is a compute shader, and
-   that resources are reached through the descriptor heap; it finds the size of the shader's
-   [root data](../concepts/root-data.md) ([P45](../design-notes/decisions.md#p45),
-   [P67](../design-notes/decisions.md#p67));
-2. it builds the **layout** from that: the device's heap sets plus a push-constant range on
-   Vulkan, a root signature with root constants and heap indexing on D3D12. You never write a
-   layout or a root signature;
-3. the driver **compiles** the pipeline, now: creating pipelines can take milliseconds, so do
-   it at a moment you choose, never while recording ([P38](../design-notes/decisions.md#p38)).
+1. RI **reads the shader**: on Vulkan it checks that the entry point is `main` and that the
+   stage is compute; on both backends it checks that resources are accessed through the
+   descriptor heap rather than declared at explicit registers or bindings, and reads the size of
+   the shader's [root data](../concepts/root-data.md) ([P45](../design-notes/decisions.md#p45),
+   [P67](../design-notes/decisions.md#p67)).
+2. RI **builds the layout** from that information: on Vulkan, a `VkPipelineLayout` with the
+   device's resource and sampler descriptor set layouts plus a push-constant range for the root
+   data; on D3D12, an `ID3D12RootSignature` with root constants at `b0, space999` and direct
+   heap-indexing flags. You never write a pipeline layout or a root signature yourself.
+3. The driver **compiles** the pipeline during this call. Compiling a pipeline can take
+   milliseconds, so create pipelines up front or on a loading thread rather than while recording
+   commands ([P38](../design-notes/decisions.md#p38)).
 
 `pipeline.rootDataSize` holds the root data size read from the shader, in bytes (0 if it
 declares none).
@@ -66,9 +69,10 @@ The bytecode is only read during the call; you may free it afterwards.
     --8<-- "snippets/vulkan/compute.cpp:create-pipeline"
     ```
 
-    What to watch for: the pipeline layout must match the shader exactly: its descriptor
-    sets and its push-constant size. RI reads both from the SPIR-V with SPIRV-Reflect. The
-    shader module can be destroyed once the pipeline exists.
+    What to watch for: the pipeline layout must match the shader's descriptor sets and
+    push-constant range. RI checks the bindings and reads the root data size from the SPIR-V
+    using SPIRV-Reflect. The `VkShaderModule` can be destroyed as soon as
+    `vkCreateComputePipelines` returns.
 
 === "D3D12"
 
@@ -76,27 +80,30 @@ The bytecode is only read during the call; you may free it afterwards.
     --8<-- "snippets/d3d12/compute.cpp:create-pipeline"
     ```
 
-    What to watch for: bindless shaders need a root signature with the
-    `CBV_SRV_UAV_HEAP_DIRECTLY_INDEXED` and `SAMPLER_HEAP_DIRECTLY_INDEXED` flags. RI finds
-    the root data (at `b0, space999`) with its own DXIL reader, which works on stripped
-    shaders.
+    What to watch for: bindless shaders require a root signature with the
+    `D3D12_ROOT_SIGNATURE_FLAG_CBV_SRV_UAV_HEAP_DIRECTLY_INDEXED` and
+    `D3D12_ROOT_SIGNATURE_FLAG_SAMPLER_HEAP_DIRECTLY_INDEXED` flags. RI finds the root data (at
+    `b0, space999`) with its own DXIL reader, which works even on stripped shaders.
 
 ## Rules and errors
 
 **Programmer errors**, in every build, with a readable message:
 
-- the bytecode is not SPIR-V (Vulkan) or not DXIL (D3D12), or is empty;
-- no entry point `main`, or not a compute shader;
-- more than one root data block;
-- a resource declared at a register or binding (`declared resources are not supported yet;
-  reach resources through ResourceDescriptorHeap[]`, [P30](../design-notes/decisions.md#p30));
-- Vulkan: samplers at set 0, binding 1 (compile with `-fvk-bind-sampler-heap 0 1`).
+- the bytecode is empty, or is not valid SPIR-V (Vulkan) or DXIL (D3D12);
+- Vulkan: the shader has no entry point named `main`, or is not a compute shader (on D3D12, a
+  non-compute shader fails in `CreateComputePipelineState`);
+- the shader declares more than one root data block;
+- the shader declares a resource at a register or binding (`declared resources are not supported
+  yet; reach resources through ResourceDescriptorHeap[]`,
+  [P30](../design-notes/decisions.md#p30));
+- Vulkan: `SamplerDescriptorHeap` is at set 0, binding 1 (DXC's default); compile the shader
+  with `-fvk-bind-sampler-heap 0 1`.
 
-**Unsupported** error: root data larger than `device.limits.maxRootDataSize`
-([P44](../design-notes/decisions.md#p44)).
+**Unsupported** error, in every build: the shader's root data is larger than
+`device.limits.maxRootDataSize` ([P44](../design-notes/decisions.md#p44)).
 
-Destroy a pipeline only when no in-flight GPU work uses it. `destroyPipeline` resets the
-struct.
+Destroy a pipeline only after all GPU work that uses it has finished. `destroyPipeline`
+releases the native pipeline (unless it was imported) and resets the `RI::Pipeline` struct.
 
 ## Related decisions
 

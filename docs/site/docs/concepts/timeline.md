@@ -46,18 +46,28 @@ struct TimelinePoint {
 };
 ```
 
-It holds no object and no handle. Copy it, store it, compare it: it is a plain value.
+It is a plain value: you can copy it, store it, and compare its `value` field.
 
 ### A timeline, step by step
 
 Three submissions on the graphics queue:
 
-```text
-CPU:  submit(A) -> {1}   submit(B) -> {2}   submit(C) -> {3}   ... CPU goes on ...
-
-GPU:  [---- runs A ----][---- runs B ----][---- runs C ----]
-counter:  0             1                 2                 3
-                        ^ A done          ^ B done          ^ C done
+```mermaid
+sequenceDiagram
+    participant CPU
+    participant Queue as Graphics queue
+    participant Counter as Queue counter
+    Note over Counter: 0
+    CPU->>Queue: submit(A) returns {1}
+    CPU->>Queue: submit(B) returns {2}
+    CPU->>Queue: submit(C) returns {3}
+    Note over CPU: goes on with other work
+    Queue->>Queue: runs A
+    Queue->>Counter: A done: 1
+    Queue->>Queue: runs B
+    Queue->>Counter: B done: 2
+    Queue->>Queue: runs C
+    Queue->>Counter: C done: 3
 ```
 
 At any moment you can ask about any of the three points:
@@ -81,8 +91,8 @@ Two facts make points easy to use:
 ```
 
 - [`RI::wait(queue, point)`](../reference/submit.md) **blocks** the CPU until the point is
-  reached. Simple, and fine for tools, tests, and shutdown. In a frame loop it throws away
-  the CPU/GPU overlap.
+  reached. That is simple and works well for tools, tests, and shutdown, but in a frame
+  loop it throws away CPU/GPU overlap.
 - [`RI::isReached(queue, point)`](../reference/submit.md) answers **at once**, without
   blocking. Use it to check whether old resources can be freed yet, and do other work if
   not.
@@ -124,8 +134,8 @@ RI::wait(queue, done);
 
 ### Example: destroy a buffer you stopped using
 
-A buffer used in frame 10 and not after. Store frame 10's point with it, and destroy it
-later, once that point is reached, without stalling:
+Suppose a buffer is used in frame 10 and not after. Store frame 10's point with it, and
+destroy it later, once that point is reached, without stalling:
 
 ```cpp
 struct Retired {
@@ -180,12 +190,12 @@ The rule is simple but repetitive. The helpers take points so you do not have to
   counter, and `{5}` on one queue says nothing about another.
 - **Do not make up points.** Only use points that `submit` returned (or `{0}`). Waiting for a
   value no submission will ever signal blocks forever: `wait` has no timeout in this version.
-- **`wait` right after every `submit` is correct, but slow.** It is the easy way to start;
-  switch to keeping points and `isReached` (or the frame ring) when the CPU and GPU should
-  overlap.
+- **Calling `wait` right after every `submit` is correct, but slow.** It is the easy way to
+  start; switch to keeping points and `isReached` (or the frame ring) when the CPU and GPU
+  should overlap.
 - **A swapchain image cycle is not frames in flight**
   ([P43](../design-notes/decisions.md#p43)): `acquire` and `present` synchronise the
-  images, not your own per-frame data. That still needs points.
+  images, not your own per-frame data. Your own per-frame data still needs timeline points.
 - **Shutting down:** before destroying anything, wait for the last point you got (the latest
   one covers all earlier ones), then destroy in any order the objects themselves allow.
 - **A lost device** (driver crash, GPU reset) makes `wait` and `isReached` report a
@@ -206,9 +216,9 @@ A [command list](../reference/commandList.md) has one life cycle
 
 There is no resubmission of a recorded list in this version. Each command list has its own
 native command memory (a Vulkan command pool, a D3D12 command allocator), so resetting one
-list never disturbs another. Recording happens on one thread in this version, and RI objects
-are not thread-safe: only the calls of the [any-thread list](threads.md) run elsewhere, `wait`
-and `isReached` among them.
+list never disturbs another. Recording happens on one thread in this version, and RI objects are not thread-safe: only
+the calls on the [any-thread list](threads.md)—including `wait` and `isReached`—may be
+called from other threads.
 
 This is the one case RI checks for you: in validation builds, resetting or destroying a list
 the GPU may still be executing is a **programmer error**: `resetting a command list the GPU

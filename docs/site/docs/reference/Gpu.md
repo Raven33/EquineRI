@@ -6,11 +6,11 @@ symbols: [RI::Gpu, RI::GpuVendor, RI::GpuKind]
 
 ## What it is
 
-`RI::Gpu` describes one GPU as [`RI::listGpus`](listGpus.md) found it: plain facts, with no
-native object inside. You read its fields to choose a GPU, then pass the whole struct to
-[`RI::createDevice`](createDevice.md), which finds the same GPU again through its `id`.
+`RI::Gpu` describes one GPU as [`RI::listGpus`](listGpus.md) found it: plain data, with no
+native handle inside. You read its fields to choose a GPU, then pass the whole struct to
+[`RI::createDevice`](createDevice.md), which finds the same GPU again by matching its `id`.
 
-Because it holds no native handle, a `Gpu` stays valid after the listing is gone, can be
+Because it holds no native handle, a `Gpu` stays valid after `listGpus` returns, can be
 copied freely, and is the same type on both backends.
 
 ## Signature
@@ -31,14 +31,15 @@ copied freely, and is the same type on both backends.
 |---|---|---|
 | `name` | `VkPhysicalDeviceProperties::deviceName` | `DXGI_ADAPTER_DESC1::Description` (converted to UTF-8) |
 | `vendorId`, `deviceId` | `vendorID`, `deviceID` | `VendorId`, `DeviceId` |
-| `vendor` | from the PCI vendor ID: `0x10DE` NVIDIA, `0x1002` / `0x1022` AMD, `0x8086` Intel | same |
-| `kind` | `deviceType`: discrete, integrated, CPU (software) | `DXGI_ADAPTER_FLAG_SOFTWARE` gives software; otherwise integrated if the GPU is UMA (shares system memory), else discrete |
-| `memory` | the largest heap with `VK_MEMORY_HEAP_DEVICE_LOCAL_BIT` | `DedicatedVideoMemory`; on UMA GPUs the larger of that and `SharedSystemMemory` |
-| `id` | `deviceUUID` (16 bytes) | the adapter LUID (8 bytes; the rest is zero) |
+| `vendor` | from the PCI vendor ID: `0x10DE` (`eNvidia`), `0x1002` or `0x1022` (`eAMD`), `0x8086` (`eIntel`), otherwise `eOther` | same |
+| `kind` | `deviceType`: discrete (`eDiscrete`), integrated (`eIntegrated`), CPU (`eSoftware`), otherwise `eOther` | `DXGI_ADAPTER_FLAG_SOFTWARE` gives `eSoftware`; otherwise `eIntegrated` if the GPU is UMA (shares system memory), else `eDiscrete` |
+| `memory` | the largest heap with `VK_MEMORY_HEAP_DEVICE_LOCAL_BIT` | `DedicatedVideoMemory`; on UMA GPUs, the larger of `DedicatedVideoMemory` and `SharedSystemMemory` |
+| `id` | `VkPhysicalDeviceIDProperties::deviceUUID` (16 bytes) | `DXGI_ADAPTER_DESC1::AdapterLuid` (8 bytes; the remaining 8 bytes are zero) |
 
-So the same integrated GPU can report a different `memory` on each backend, and the `id`
-of one GPU differs between backends. The `id` is stable within the process: use it to
-recognise a GPU, not to store across runs.
+Because the two backends compute `memory` and `id` differently, the same integrated GPU can
+report a different `memory` on each backend, and the `id` of one GPU differs between Vulkan
+and D3D12. The `id` is stable within the process: use it to recognise a GPU during the
+current run, not to store across runs.
 
 ## Example
 
@@ -80,9 +81,11 @@ Reading the same facts directly from the native API (canonical code, not RI's in
 
 ## Rules and errors
 
-- Pass `createDevice` a `Gpu` that `listGpus` returned (in this process). A hand-made `Gpu`
-  whose `id` matches no available GPU reports a **programmer error**.
-- Fields you do not set keep their defaults (`eOther`, `0`, an all-zero `id`).
+- Pass [`RI::createDevice`](createDevice.md) a `Gpu` that [`RI::listGpus`](listGpus.md)
+  returned in the current process. Passing a hand-made or stale `Gpu` whose `id` matches no
+  available GPU reports a **programmer error**.
+- A default-initialized `Gpu` has an empty `name`, `GpuVendor::eOther`, `GpuKind::eOther`,
+  `0` for `vendorId`, `deviceId`, and `memory`, and an all-zero `id`.
 
 ## Related decisions
 

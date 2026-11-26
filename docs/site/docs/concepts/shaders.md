@@ -3,9 +3,9 @@
 ## RI takes bytecode
 
 RI does not compile shaders: you give it **bytecode**, SPIR-V on Vulkan and DXIL on D3D12
-([P29](../design-notes/decisions.md#p29)). Shaders are written in HLSL and compiled with
-**one DXC** for both targets ([P4](../design-notes/decisions.md#p4)). To compile at run time, use the
-[shader compiler helper](../helpers/shader-compiler.md).
+([P29](../design-notes/decisions.md#p29)). Shaders are written in HLSL and compiled for both
+backends with **one compiler**, DXC (DirectX Shader Compiler) ([P4](../design-notes/decisions.md#p4)).
+To compile at run time, use the [shader compiler helper](../helpers/shader-compiler.md).
 
 ```cpp
 --8<-- "snippets/ri/compute.cpp:load-shader"
@@ -18,14 +18,14 @@ Shaders for RI must be compiled with these DXC options
 
 | Option | Target | Why |
 |---|---|---|
-| `-T cs_6_6` (or newer) | both | shader model 6.6: `ResourceDescriptorHeap[]` (bindless) |
+| `-T cs_6_6` (or newer) | both | shader model 6.6 or newer, for `ResourceDescriptorHeap[]` (bindless) |
 | `-E main` | both | RI's entry point is `main` |
-| `-HV 2021` | both | HLSL 2021 |
+| `-HV 2021` | both | compile as HLSL 2021 |
 | `-I <repository>/shaders` | both | finds `equine/root.hlsli` ([root data](root-data.md)) |
-| `-spirv -fspv-target-env=vulkan1.3` | SPIR-V | Vulkan 1.3 SPIR-V |
-| `-fvk-use-dx-layout` | SPIR-V | D3D12's buffer layout, so one C++ struct fits both ([P54](../design-notes/decisions.md#p54)) |
-| `-fvk-bind-sampler-heap 0 1` | SPIR-V | samplers in set 1, binding 0, where RI's [heap](descriptors.md) puts them ([P94](../design-notes/decisions.md#p94)) |
-| `-fvk-support-nonzero-base-vertex` | SPIR-V | `SV_VertexID` without the first vertex or vertex offset, as on D3D12 ([P117](../design-notes/decisions.md#p117)) |
+| `-spirv -fspv-target-env=vulkan1.3` | SPIR-V | emit Vulkan 1.3 SPIR-V |
+| `-fvk-use-dx-layout` | SPIR-V | use D3D12's buffer layout so one C++ struct fits both backends ([P54](../design-notes/decisions.md#p54)) |
+| `-fvk-bind-sampler-heap 0 1` | SPIR-V | place `SamplerDescriptorHeap` in set 1, binding 0, where RI's [heap](descriptors.md) binds it ([P94](../design-notes/decisions.md#p94)) |
+| `-fvk-support-nonzero-base-vertex` | SPIR-V | make `SV_VertexID` leave out the first vertex and vertex offset, as on D3D12 ([P117](../design-notes/decisions.md#p117)) |
 
 Nothing is needed for DXIL beyond the common options. RI reads what it needs from DXIL with
 its own reader, even with reflection and debug information stripped
@@ -42,39 +42,41 @@ dxc -T cs_6_6 -E main -HV 2021 -I shaders -Fo my_shader.dxil my_shader.hlsl
 
 ## In CMake
 
-The build downloads one pinned DXC release (verified by SHA-256) at configure time. It ships
-the DXIL signer, so DXIL compiled on Linux loads on Windows. `equine_add_shaders` compiles each
-file to both `.spv` and `.dxil`, with the rule above:
+The build downloads one pinned DXC release (verified by SHA-256) at configure time. That release
+includes the DXIL signer (`dxil.dll` / `libdxil.so`), so DXIL compiled on Linux loads on D3D12
+on Windows. `equine_add_shaders` compiles each file to both `.spv` and `.dxil`, with the rule
+above:
 
 ```cmake
 equine_add_shaders(my_app PROFILE cs_6_6 SOURCES "${CMAKE_CURRENT_SOURCE_DIR}/my_shader.hlsl")
 ```
 
-The outputs go to `<build>/shaders/`, and the target gets the define `EQUINE_SHADER_DIR`
-pointing there. The function is available when tests, samples or the documentation snippets
-are built.
+The compiled files are written to `<build>/shaders/`, and `EQUINE_SHADER_DIR` is defined on
+the target with that path. `equine_add_shaders` is always available when RI is configured
+(including from a parent CMake project).
 
 ## HLSL that works on both backends
 
-Three things compile on both targets but behave differently unless you follow one rule:
+Three HLSL features compile on both targets but behave differently unless you follow these rules:
 
 - **Pass values from the vertex to the pixel shader in one struct**: see
   [below](#values-passed-to-the-pixel-shader).
 - **Matrices in buffers are column-major.** A `float4x4` in a constant or structured buffer is
-  read column by column unless declared `row_major`, on both backends (the compile rule gives
-  both D3D12's layout). With `mul(matrix, vector)`, store the matrix column by column from
-  C++ (GLM's layout), or declare it `row_major float4x4` if your C++ matrices are stored row by
-  row. A wrong choice is silent: the image is just wrong.
-- **Clip space is D3D12's on both backends:** y up, depth from 0 (near) to 1 (far). Use
-  projection matrices for a 0-to-1 depth range (GLM: `GLM_FORCE_DEPTH_ZERO_TO_ONE`), not
-  OpenGL's -1-to-1 ([rendering](rendering.md#clip-space-points-up-on-both-backends)).
+  read column by column unless declared `row_major`, on both backends (because
+  `-fvk-use-dx-layout` gives SPIR-V D3D12's layout). With `mul(matrix, vector)`, store the matrix
+  column by column from C++ (GLM's layout), or declare it `row_major float4x4` if your C++
+  matrices are stored row by row. A wrong choice is silent: the image is just wrong.
+- **Clip space matches D3D12 on both backends:** y points up, and depth runs from 0 (near) to 1
+  (far). Build projection matrices for a 0-to-1 depth range (with GLM, define
+  `GLM_FORCE_DEPTH_ZERO_TO_ONE`), not OpenGL's -1-to-1 range
+  ([rendering](rendering.md#clip-space-points-up-on-both-backends)).
 
 ## Values passed to the pixel shader
 
-The vertex shader (or mesh shader) outputs a position and other values: a color, texture
-coordinates, a normal. With tessellation or a geometry shader, the last of those stages
-(geometry, else domain) plays this part: "the vertex shader" below means the stage just before
-the pixel shader. The GPU interpolates them across each triangle and gives them to the
+The vertex shader (or mesh shader) outputs a position and per-vertex attributes such as a color,
+texture coordinates, or a normal. With tessellation or a geometry shader, the last of those
+stages (geometry, else domain) plays this part: "the vertex shader" below means the stage just
+before the pixel shader. The GPU interpolates them across each triangle and gives them to the
 pixel shader as its inputs. Each backend pairs outputs and inputs its own way:
 
 - **Vulkan** numbers the values (their *location*) in the order they are declared, leaving
@@ -92,8 +94,8 @@ Neither pairs them by name. So the rules are:
    then `normal` and the pixel shader takes only `normal`, Vulkan gives it the `uv` (silently:
    the image is just wrong) and D3D12 refuses the pipeline.
 
-Values the GPU makes for the pixel shader (`SV_IsFrontFace`, `SV_SampleIndex`, ...) are not
-outputs of the vertex shader and may be declared anywhere.
+Values the GPU generates for the pixel shader (such as `SV_IsFrontFace` or `SV_SampleIndex`) are
+not outputs of the preceding stage and may be declared in any order.
 
 In validation builds, `createGraphicsPipeline` checks rules 2 and 3 on both backends
 ([P101](../design-notes/decisions.md#p101)), matching values by semantic:
@@ -110,22 +112,27 @@ from another compiler are not checked on Vulkan.
 
 ## What RI checks at pipeline creation
 
-[`createComputePipeline`](../reference/pipeline.md) reads the shader and reports a readable
-**programmer error** when:
+[`createComputePipeline`](../reference/pipeline.md) and
+[`createGraphicsPipeline`](../reference/graphicsPipeline.md) inspect each shader's bytecode and
+report a readable **programmer error** when:
 
-- the bytecode is not SPIR-V (Vulkan backend) or not DXIL (D3D12 backend);
-- there is no entry point `main`, or the shader is not a compute shader;
-- the shader declares more than one root data block;
-- the shader declares a resource at a register or binding instead of using the heap
+- the bytecode is not valid SPIR-V (Vulkan backend) or not valid DXIL (D3D12 backend);
+- on Vulkan, there is no entry point named `main`, or the shader stage does not match the
+  pipeline stage (on D3D12, the D3D12 runtime checks stage compatibility when creating the
+  pipeline state);
+- a shader declares more than one root data block (or, on D3D12, declares anything other than
+  one `b0` constant buffer in the reserved `space999`);
+- a shader declares a resource at a register or binding instead of using the descriptor heap
   (`declared resources are not supported yet; reach resources through ResourceDescriptorHeap[]`,
   [P30](../design-notes/decisions.md#p30));
-- on Vulkan, `SamplerDescriptorHeap` is at set 0, binding 1, DXC's default: the message tells
+- on Vulkan, `SamplerDescriptorHeap` is at set 0, binding 1 (DXC's default): the message tells
   you to add `-fvk-bind-sampler-heap 0 1`;
 - on Vulkan, a shader reads `SV_VertexID` and was compiled without
-  `-fvk-support-nonzero-base-vertex` ([P117](../design-notes/decisions.md#p117)).
+  `-fvk-support-nonzero-base-vertex` ([P117](../design-notes/decisions.md#p117));
+- in `createGraphicsPipeline`, two stages declare different root data sizes.
 
-Root data larger than the device allows is an **unsupported** error
-([Root data](root-data.md)).
+Root data larger than the device allows (`device.limits.maxRootDataSize`) is an **unsupported**
+error ([Root data](root-data.md)).
 
 ## Related decisions
 

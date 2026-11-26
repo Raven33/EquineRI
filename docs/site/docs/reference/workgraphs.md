@@ -7,35 +7,45 @@ symbols: [RI::createWorkGraph, RI::destroyWorkGraph, RI::workGraphEntry, RI::bin
 ## What they are
 
 A **work graph** is a set of compute shaders (nodes) that launch each other on the GPU: a
-node writes records, and the GPU schedules the nodes that consume them, with no CPU round trip
-([P50](../design-notes/decisions.md#p50), [P62](../design-notes/decisions.md#p62)).
+node writes output records, and the GPU schedules the nodes that consume them without a CPU
+round trip ([P50](../design-notes/decisions.md#p50), [P62](../design-notes/decisions.md#p62)).
 
-**D3D12 only**, and only where `device.limits.workGraphs` is set (Ampere or RDNA3 and newer,
-D3D12 work graphs tier 1.0). On Vulkan every call is **unsupported**
-(`VK_AMDX_shader_enqueue` is provisional and AMD-only).
+Work graphs are **D3D12 only**, and require `device.limits.workGraphs` to be `true` (NVIDIA
+Ampere or AMD RDNA3 and newer, supporting D3D12 work graphs tier 1.0). On Vulkan, every
+work-graph function reports an **unsupported** error (`VK_AMDX_shader_enqueue` is provisional
+and AMD-only).
 
-- Write the nodes in one HLSL library and compile it with profile `lib_6_8` (RI's shader rule
-  makes DXIL only for `lib_` profiles).
-- `RI::createWorkGraph(device, {library, rootDataSize})` creates the graph with every node of
-  the library. RI does not read root data from libraries ([P62](../design-notes/decisions.md#p62)):
-  give the size of the `EQ_ROOT_DATA` block the nodes declare. `graph.backing` gives the
-  backing memory it needs (`minSize`, `maxSize`).
-- `RI::workGraphEntry(graph, "nodeName")` gives an entry node's index.
-- `RI::bindWorkGraphMemory(device, graph, backingBuffer, offset, size)` gives the graph its
-  backing memory (a range of a buffer with `eReadWrite`). The range **belongs to the graph**
-  until you bind again or destroy the graph: place nothing else over it. RI initializes it at
-  once, with an internal submission that waits (like a new texture's reset).
-- `RI::cmdSetWorkGraph(cmd, graph)` sets the graph; `cmdSetRootData` then feeds its nodes.
-- `RI::cmdDispatchGraph(cmd, inputs)` launches it with CPU records (copied into the command
-  list): one `GraphInput` for one entry node, several for several.
-  `RI::cmdDispatchGraphIndirect(cmd, address, multiNode)` launches it with GPU-written input
-  in D3D12's `D3D12_NODE_GPU_INPUT` / `D3D12_MULTI_NODE_GPU_INPUT` layout.
+- Write all nodes in one HLSL library and compile it with the `lib_6_8` profile (RI's CMake
+  shader rule `equine_add_shaders` produces DXIL only, without SPIR-V, for `lib_` profiles).
+- `RI::createWorkGraph(device, desc)` creates a graph containing every node in `desc.library`.
+  Because RI does not reflect root data from shader libraries
+  ([P62](../design-notes/decisions.md#p62)), pass the byte size of the `EQ_ROOT_DATA` block
+  declared by the nodes in `desc.rootDataSize` (or `0` if none). The returned `WorkGraph`'s
+  `backing` field (`WorkGraphMemory`) reports the required backing memory range in bytes
+  (`minSize` and `maxSize`).
+- `RI::workGraphEntry(graph, node, arrayIndex = 0)` returns an entry node's index for
+  `GraphInput::entry`.
+- `RI::bindWorkGraphMemory(device, graph, backing, offset, size)` binds a range of a
+  `BufferUsage::eReadWrite` buffer as the graph's backing memory (`offset` must be a multiple
+  of 8 bytes, and `size` must be at least `graph.backing.minSize`). That range **belongs to
+  the graph** until you call `bindWorkGraphMemory` again or destroy the graph: do not place
+  other data in it. RI initializes the backing memory immediately with an internal submission
+  that waits on the CPU for completion (similar to a new texture's initial layout transition).
+- `RI::cmdSetWorkGraph(cmd, graph)` binds the graph on a command list; subsequent
+  `RI::cmdSetRootData` calls supply root data to its nodes.
+- `RI::cmdDispatchGraph(cmd, inputs)` launches the graph with CPU-side records (which are
+  copied into the command list): pass one `GraphInput` for a single entry node, or several for
+  multiple entry nodes.
+- `RI::cmdDispatchGraphIndirect(cmd, inputAddress, multiNode)` launches the graph from
+  GPU-written input at `inputAddress` using D3D12's `D3D12_NODE_GPU_INPUT` layout (when
+  `multiNode` is `false`) or `D3D12_MULTI_NODE_GPU_INPUT` layout (when `multiNode` is `true`).
 
-**Why a bind, and not a flag per call:** D3D12 needs the backing memory initialized before a
-graph first uses it, and again after anything else used it. RI cannot see what else you place
-in that memory, nor the order the GPU runs your command lists in, so it ties the memory to the
-graph explicitly and initializes it at the bind ([P62](../design-notes/decisions.md#p62)).
-Bind again to reset it.
+**Why a bind, and not a flag per call:** D3D12 requires the backing memory to be initialized
+before a graph first uses it, and again after anything else has used that memory. Because RI
+cannot see what else you place in that memory or the order in which the GPU executes your
+command lists, it ties the memory range to the graph explicitly and initializes it during
+`RI::bindWorkGraphMemory` ([P62](../design-notes/decisions.md#p62)). Call
+`RI::bindWorkGraphMemory` again to re-initialize and reset it.
 
 ## Signature
 
@@ -72,23 +82,36 @@ RI::cmdDispatchGraph(cmd, {&input, 1});
 
 ## How RI does it
 
-- **D3D12**: a state object with the DXIL library, a global root signature built by RI (root
-  constants and directly indexed heaps, as for every RI pipeline), and a work graph including
-  all nodes. `bindWorkGraphMemory` records `SetProgram` with the `INITIALIZE` flag on RI's
-  internal list and waits; `cmdSetWorkGraph` records `SetProgram` without it, then
-  `DispatchGraph`.
+- **D3D12**: `RI::createWorkGraph` builds an `ID3D12StateObject` containing the DXIL library,
+  a global root signature constructed by RI (with root constants and directly indexed
+  descriptor heaps, matching other RI pipelines), and a work graph including all nodes in the
+  library (`D3D12_WORK_GRAPH_FLAG_INCLUDE_ALL_AVAILABLE_NODES`). `RI::bindWorkGraphMemory`
+  records `SetProgram` with `D3D12_SET_WORK_GRAPH_FLAG_INITIALIZE` on RI's internal command
+  list and waits for completion. `RI::cmdSetWorkGraph` sets the compute root signature and
+  records `SetProgram` without `INITIALIZE`; `RI::cmdDispatchGraph` and
+  `RI::cmdDispatchGraphIndirect` then record `DispatchGraph`.
 
 ## Rules and errors
 
-- Set a descriptor heap before the graph, as before a pipeline.
-- The backing range has at least `graph.backing.minSize` bytes of an `eReadWrite` buffer
-  (**programmer error** otherwise).
-- `cmdSetWorkGraph` before `bindWorkGraphMemory` is a **programmer error**.
-- After `cmdSetWorkGraph`, set a pipeline again before ordinary dispatches.
+- Calling any work-graph function on Vulkan, or calling `RI::createWorkGraph` on a D3D12 GPU
+  where `device.limits.workGraphs` is `false`, reports an **unsupported** error.
+- Passing `desc.rootDataSize` larger than `device.limits.maxRootDataSize` to
+  `RI::createWorkGraph` reports an **unsupported** error.
+- Passing an unknown node name or `arrayIndex` to `RI::workGraphEntry` reports a
+  **programmer error**.
+- Set a descriptor heap with `RI::cmdSetHeap` before calling `RI::cmdSetWorkGraph`, as before
+  a pipeline (checked in validation builds).
+- In `RI::bindWorkGraphMemory`, the backing buffer must have `BufferUsage::eReadWrite` and
+  `size` must be at least `graph.backing.minSize` bytes (**programmer error** otherwise); in
+  validation builds, RI also checks that `offset` is a multiple of 8 bytes and that
+  `[offset, offset + size)` fits in the buffer.
+- Calling `RI::cmdSetWorkGraph` before `RI::bindWorkGraphMemory` is a **programmer error**.
+- Because `RI::cmdSetWorkGraph` replaces the command list's compute pipeline state, call
+  `RI::cmdSetPipeline` again before recording ordinary compute dispatches.
 - Node-local root arguments and graphs with several programs are not modelled yet; use
   [native access](../native/index.md).
 
 ## Related decisions
 
 - [P50](../design-notes/decisions.md#p50): work graphs, D3D12 only.
-- [P62](../design-notes/decisions.md#p62): input modes, inferred initialization, root data.
+- [P62](../design-notes/decisions.md#p62): input modes, backing-memory initialization, root data.

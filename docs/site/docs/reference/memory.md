@@ -6,25 +6,31 @@ symbols: [RI::allocateMemory, RI::freeMemory, RI::Memory, RI::MemoryKind]
 
 ## What it does
 
-`RI::allocateMemory(device, kind, size)` reserves a **block of memory** of `size` bytes and
-one of four [kinds](../concepts/memory.md). You then place buffers in it with
-[`RI::createBuffer`](buffer.md), at offsets you choose. `RI::freeMemory(device, memory)` gives
-the block back.
+`RI::allocateMemory(device, kind, size)` reserves a **block of memory** of at least `size` bytes
+with one of four [kinds](../concepts/memory.md). You then place resources—such as buffers
+([`RI::createBuffer`](buffer.md)), textures, or acceleration structures—inside that block at offsets
+you choose. `RI::freeMemory(device, memory)` releases the block back to the device.
 
 Step by step, `allocateMemory`:
 
-1. picks the native memory for the kind (chosen when the device was created). With a third
-   argument, `allocateMemory(device, kind, size, &requirements)`, it picks memory of that
-   kind that **suits that resource**: some drivers allow some resources only in some of a
-   kind's native memory types (RADV puts [indirect scratch](indirect.md) only in its
-   32-bit-addressable GPU memory). On D3D12 the argument changes nothing;
-2. allocates `size` bytes of it, allowing GPU addresses for buffers placed inside;
-3. for every kind except `eGPU`, **maps** the block once: `memory.mapped` is its CPU address
-   for the block's whole life ([P33](../design-notes/decisions.md#p33));
-4. returns an `RI::Memory`: the kind, the size, the mapped address.
+1. picks the native memory type (Vulkan, chosen when the device was created) or heap type
+   (D3D12) for `kind`. If you pass a non-null fourth argument (`forResource`, as in
+   `allocateMemory(device, kind, size, &requirements)`), Vulkan instead picks a native memory
+   type of `kind` that **suits that resource**, because some drivers allow certain resources
+   only in a subset of a kind's memory types (for example, RADV allows
+   [indirect scratch](indirect.md) only in its 32-bit-addressable GPU memory types, P98). On D3D12, `forResource` has
+   no effect because resource heap tier 2 heaps hold any resource;
+2. allocates the block: `size` bytes on Vulkan (with `VK_MEMORY_ALLOCATE_DEVICE_ADDRESS_BIT` so
+   buffers placed inside can have GPU addresses), or on D3D12 a heap whose size is
+   `std::max<uint64>(size, 1)` rounded up to 4 MiB for `eGPU` (for MSAA texture placement) or
+   64 KiB for the other kinds;
+3. for every kind except `eGPU`, **maps** the block once for CPU access: `memory.mapped` holds
+   its CPU pointer for the block's entire lifetime ([P33](../design-notes/decisions.md#p33)).
+   For `eGPU`, `memory.mapped` is `nullptr`;
+4. returns an `RI::Memory` containing `kind`, the requested `size`, and `mapped`.
 
-Memory is a large, slow allocation in the driver. Allocate a few big blocks and place many
-buffers in each, rather than one block per buffer.
+Driver memory allocations are slow and limited in number. Allocate a few large blocks and place
+many resources in each, rather than allocating one block per resource.
 
 ## Signature
 
@@ -78,23 +84,28 @@ buffers in each, rather than one block per buffer.
     --8<-- "snippets/d3d12/compute.cpp:allocate-memory"
     ```
 
-    What to watch for: heap sizes are whole 64 KiB blocks. RI's heaps accept buffers and
-    textures (`ALLOW_ALL_BUFFERS_AND_TEXTURES`, resource heap tier 2); the canonical code
-    above takes only buffers.
+    What to watch for: in the canonical code above, the heap size is rounded up to 64 KiB and
+    the heap allows only buffers (`D3D12_HEAP_FLAG_ALLOW_ONLY_BUFFERS`). RI's heaps accept
+    both buffers and textures (`D3D12_HEAP_FLAG_ALLOW_ALL_BUFFERS_AND_TEXTURES`, resource heap
+    tier 2), and RI aligns `eGPU` heaps to 4 MiB so MSAA textures can be placed in them.
 
 ## Rules and errors
 
-- `eGPUUpload` needs ReBAR: check `device.limits.gpuUploadMemory`. Without it, the call
-  reports an **unsupported** error.
-- Running out of memory reports an **out of memory** error.
-- Free a block only after destroying every buffer placed in it, and only when the GPU no
-  longer uses them (after their [timeline point](../concepts/timeline.md)).
-- `freeMemory` resets the struct to empty. In validation builds, using freed memory (or
-  memory from another device) is a **programmer error**.
-- Placing a resource in memory whose native type it does not allow is a **programmer error**
-  (Vulkan, validation builds). `requirements.kinds` lists the kinds that can hold it; allocate
-  with `&requirements` when the kind's usual memory does not.
-- On D3D12, the block's size is rounded up to 64 KiB; `memory.size` is the size you asked for.
+- `eGPUUpload` needs ReBAR: check `device.limits.gpuUploadMemory`. Calling `allocateMemory`
+  with `eGPUUpload` when it is `false` reports an **unsupported** error.
+- Running out of host or device memory reports an **out of memory** error.
+- On Vulkan, passing a `forResource` whose `MemoryRequirements` do not allow `kind` reports a
+  **programmer error**.
+- Free a block only after destroying every resource placed in it, and only after the GPU has
+  finished using them (after their [timeline point](../concepts/timeline.md)).
+- `freeMemory` resets `memory` to an empty struct. In validation builds, passing freed memory,
+  default-constructed memory, or memory from another device is a **programmer error**.
+- In validation builds on Vulkan, placing a resource in memory whose native type it does not
+  allow is a **programmer error**. `requirements.kinds` lists the kinds that can hold the
+  resource; pass `&requirements` as the fourth argument to `allocateMemory` when the kind's
+  default type does not fit.
+- On D3D12, the underlying heap size is `std::max<uint64>(size, 1)` rounded up to 4 MiB for
+  `eGPU` and 64 KiB for the other kinds, while `memory.size` stores the `size` you asked for.
 
 ## Related decisions
 

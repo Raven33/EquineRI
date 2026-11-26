@@ -17,36 +17,37 @@ for the ideas; this page lists the details.
   `SV_Target1`, ... write them;
 - `depth`: an optional `DepthAttachment`.
 
-Each attachment has a `view` (of a texture with `eRenderTarget` or `eDepthStencil` usage), a
-load operation (`eLoad`, `eClear`, `eDontCare`; default `eLoad`), a store operation (`eStore`,
-`eDontCare`; default `eStore`) and a `clear` value used with `eClear`. A depth attachment also
-has `stencilLoad` and `stencilStore`, and the read-only flags `depthReadOnly` and
-`stencilReadOnly` ([P75](../design-notes/decisions.md#p75)). Any attachment may name a
-single-sampled `resolveTo` view and a `resolveMode`: `cmdEndRendering` then
-[resolves](resolve.md) the attachment into it ([P52](../design-notes/decisions.md#p52)); shaders may sample the depth
-texture during a read-only section only if it has `TextureUsage::eReadOnlyDepthSampling`
-([P97](../design-notes/decisions.md#p97)).
+Each attachment has a `view` (of a texture with `TextureUsage::eRenderTarget` for color or
+`TextureUsage::eDepthStencil` for depth), a load operation (`eLoad`, `eClear`, `eDontCare`;
+default `eLoad`), a store operation (`eStore`, `eDontCare`; default `eStore`), and a `clear`
+value used when the load operation is `eClear`. A depth attachment also has `stencilLoad` and
+`stencilStore`, and the read-only flags `depthReadOnly` and `stencilReadOnly`
+([P75](../design-notes/decisions.md#p75)). Any attachment may name a single-sampled
+`resolveTo` view and a `resolveMode` so `cmdEndRendering` [resolves](resolve.md) the
+multisampled attachment into it ([P52](../design-notes/decisions.md#p52)). Shaders may sample
+the depth texture during a read-only section only if the texture was created with
+`TextureUsage::eReadOnlyDepthSampling` ([P97](../design-notes/decisions.md#p97)).
 
 At `cmdBeginRendering`, RI:
 
-1. switches each attachment into its attachment layout, when the backend needs it (from
-   "undefined" when the load operation does not keep the contents);
+1. switches each attachment into its attachment layout when the backend needs it, discarding
+   previous contents when the load operation is not `eLoad`;
 2. clears the attachments whose load operation is `eClear`;
-3. sets the viewport and scissor to cover the smallest attachment, with clip-space y pointing
-   up on both backends ([`cmdSetViewport`, `cmdSetScissor`](cmdSetViewport.md) change them
-   until the section ends).
+3. sets the viewport and scissor from `(0, 0)` to the minimum width and height across all
+   attachments, with clip-space y pointing up on both backends
+   ([`cmdSetViewport`, `cmdSetScissor`](cmdSetViewport.md) change them until the section ends).
 
-At `cmdEndRendering`, RI switches the attachments back to rest
-([P68](../design-notes/decisions.md#p68)).
+At `cmdEndRendering`, RI switches the attachments (and any resolve targets) back to their
+resting layouts ([P68](../design-notes/decisions.md#p68)).
 
 ### Sections without attachments
 
 `RI::cmdBeginRendering(cmd, RI::RenderingSize{width, height})` opens a section with no
-attachment ([P105](../design-notes/decisions.md#p105)). Rasterization covers `width` ×
-`height` pixels, and pixel shaders write only storage (`ReadWriteView`s): a shadow atlas
-written with `InterlockedMin`, voxelization, a visibility buffer built with atomics. The
-viewport and scissor start at the whole size. Pipelines used in it have no `colorFormats`,
-no `depthFormat`, and `samples = 1`.
+attachments ([P105](../design-notes/decisions.md#p105)). Rasterization covers `width` ×
+`height` pixels, and pixel shaders write only to storage views (`ReadWriteView`s), such as a
+shadow atlas written with `InterlockedMin`, voxelization, or a visibility buffer built with
+atomics. The viewport and scissor start covering `(0, 0)` to `(width, height)`. Pipelines
+used in this section must have empty `colorFormats`, no `depthFormat`, and `samples = 1`.
 
 ```cpp
 RI::cmdBeginRendering(cmd, RI::RenderingSize{.width = 4096, .height = 4096});
@@ -57,10 +58,10 @@ RI::cmdEndRendering(cmd);
 RI::cmdBarrier(cmd, RI::Stage::ePixel, RI::Stage::ePixel); // storage writes, then reads
 ```
 
-The pixel shader's storage writes are ordered like any other: with your
-[barriers](cmdBarrier.md) (`Stage::ePixel`). Vulkan gives the size as the render area of a
-dynamic-rendering section with zero attachments; D3D12 binds no render target and bounds
-rasterization with the viewport and scissor alone.
+The pixel shader's storage writes are ordered like any other storage writes, using
+[`cmdBarrier`](cmdBarrier.md) with `Stage::ePixel`. Vulkan passes the size as the render area
+of a dynamic-rendering section with zero attachments; D3D12 binds no render targets and
+bounds rasterization with the viewport and scissor alone.
 
 ## Signature
 
@@ -139,21 +140,25 @@ A read-only depth section, sampling the depth texture while testing against it:
   error**, in every build); a section without attachments takes the `RenderingSize` form.
 - A `RenderingSize` is 1 to 16384 pixels wide and high (**programmer error** in validation
   builds).
-- Color attachments need `eRenderTarget` usage, the depth attachment `eDepthStencil`. On D3D12
-  RI reports a **programmer error** otherwise; on Vulkan the validation layer does.
+- Color attachments need `TextureUsage::eRenderTarget` usage, and the depth attachment
+  needs `TextureUsage::eDepthStencil`. On D3D12, RI reports a **programmer error** otherwise;
+  on Vulkan, the Vulkan validation layer reports it.
 - Attachment views should cover one mip; a view with several layers renders to all of them
   (layered rendering) on Vulkan.
-- No section may be open already, and `cmdEndRendering` needs an open one (**programmer
-  error** in validation builds, in every build on D3D12).
-- An attachment over memory another resource used must be [discarded](cmdDiscard.md) first
-  (validation builds report it at `cmdBeginRendering`).
-- Read-only depth: set `stencilReadOnly` too for formats with stencil, keep `load` at `eLoad`,
-  and use pipelines that do not write depth (validation builds report one at
-  `cmdSetPipeline`).
-- Each pipeline used in the section must have the attachments' formats and sample count
+- Only one rendering section may be open at a time on a command list, and `cmdEndRendering`
+  requires an open section (**programmer error** in validation builds on Vulkan, and in
+  every build on D3D12).
+- An attachment placed over memory another resource used must be [discarded](cmdDiscard.md)
+  first (validation builds report this at `cmdBeginRendering`).
+- In a read-only depth section, also set `stencilReadOnly` for formats with stencil, keep
+  `load` (and `stencilLoad`) at `eLoad` so the attachment is not cleared, and use pipelines
+  that do not write depth (validation builds report a depth-writing pipeline as a
+  **programmer error** at `cmdSetPipeline`).
+- Each pipeline used in the section must match the attachments' formats and sample count
   ([`createGraphicsPipeline`](graphicsPipeline.md)).
 - `StoreOp::eDontCare` is a hint: on D3D12 it has no effect today.
-- MSAA resolve at the end of a section comes later ([P52](../design-notes/decisions.md#p52)).
+- For MSAA resolve at the end of a section (`resolveTo` and `resolveMode`), see
+  [`cmdResolve`](resolve.md) for supported formats, modes, and validation rules.
 
 ## Related decisions
 
@@ -161,5 +166,5 @@ A read-only depth section, sampling the depth texture while testing against it:
 - [P75](../design-notes/decisions.md#p75): read-only depth.
 - [P68](../design-notes/decisions.md#p68): RI's switches around the section.
 - [P16](../design-notes/decisions.md#p16): no layouts in the API.
-- [P52](../design-notes/decisions.md#p52): MSAA resolve (later).
+- [P52](../design-notes/decisions.md#p52): MSAA resolve.
 - [P105](../design-notes/decisions.md#p105): sections without attachments.

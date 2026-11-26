@@ -1,8 +1,8 @@
 # Threads
 
-RI objects are not thread-safe. One thread, the **device thread**, drives a device: it is the
-thread that called `createDevice`. A short list of calls may also run on other threads at the
-same time ([P106](../design-notes/decisions.md#p106)).
+RI objects are not thread-safe. Every device has one **device thread**, the thread that called
+`createDevice`. Except for a short list of calls, all work on a device and its objects must run
+on that thread ([P106](../design-notes/decisions.md#p106)).
 
 ## The any-thread list
 
@@ -11,17 +11,18 @@ submission on the device thread:
 
 | Calls | Why they are on the list |
 |---|---|
-| `createComputePipeline`, `createGraphicsPipeline`, `createWorkGraph` | Creating pipelines is the slow part of loading. On a cold driver, a work graph costs about half a second per node on one core |
-| `workGraphEntry` | The thread that creates a graph usually wants its entry indices |
-| `wait`, `isReached` | A readback or capture thread can wait for a timeline point while the device thread keeps recording |
-| `bufferRequirements`, `textureRequirements`, `formatSupported`, `copyLayout`, `pipelineStatisticsLayout`, `blasSizes`, `tlasSizes`, `accelerationStructureRequirements` | Pure queries: loader threads can plan sizes and layouts |
+| `createComputePipeline`, `createGraphicsPipeline`, `createWorkGraph` | Pipeline creation is the slow part of loading. On a cold driver, a work graph takes about half a second per node on one core. |
+| `workGraphEntry` | The thread that creates a work graph usually needs to look up its entry node indices. |
+| `wait`, `isReached` | A readback or capture thread can wait for a timeline point while the device thread keeps recording. |
+| `bufferRequirements`, `textureRequirements`, `formatSupported`, `copyLayout`, `pipelineStatisticsLayout`, `blasSizes`, `tlasSizes`, `accelerationStructureRequirements` | These are read-only queries that touch no mutable state, so loader threads can plan sizes and layouts. |
 
-A pipeline created on another thread can be named in its desc
-([names at creation](../reference/debugging.md)), so the creating thread never needs
+You can name a pipeline or work graph when you create it via the `name` field of its descriptor
+([names at creation](../reference/debugging.md)), so the creating thread never needs to call
 `setName`.
 
-Everything else runs on the device thread. That includes recording and submission, creating and
-destroying resources, writing descriptors, destroying pipelines, and `setName`.
+Every other call must run on the device thread. That includes recording and submission,
+creating and destroying resources, writing descriptors, destroying pipelines and work graphs,
+and `setName`.
 
 ```cpp
 // Worker threads build pipelines while the device thread records frames.
@@ -36,14 +37,17 @@ for (const Kernel &kernel : kernels) {
 }
 ```
 
-Helpers follow the same rule. Use one [`ShaderCompiler`](../helpers/shader-compiler.md) per
-thread; several may exist at once. The allocators, transfers, frame ring and profiler run on the
+The helpers are not thread-safe either. Use one
+[`ShaderCompiler`](../helpers/shader-compiler.md) per thread; several compilers may exist at
+once so worker threads can compile shaders in parallel. The memory and slot allocators,
+transfers, frame ring, and profiler call device-thread RI functions, so they must run on the
 device thread.
 
 ## What is checked
 
-In validation builds, every call outside the list checks that it runs on the device thread. A
-call from another thread is a **programmer error** that names the call and both threads:
+In validation builds, every call outside the any-thread list checks that it runs on the device
+thread. Calling one from any other thread triggers a **programmer error** that names the call
+and both threads:
 
 ```text
 [EquineRI] programmer error: createCommandList: called from thread 140213, but the device thread
@@ -51,7 +55,7 @@ is 140207 (the thread that called createDevice). Only the any-thread list (...) 
 other threads (P106)
 ```
 
-Release builds check nothing and pay nothing.
+Release builds perform no thread check and have no overhead.
 
 ## What stays out, for now
 

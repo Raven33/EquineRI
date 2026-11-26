@@ -4,12 +4,15 @@ EquineRI est une **interface de rendu pour la recherche** au-dessus de Vulkan et
 Direct3D 12, écrite en C++20, avec HLSL comme langage de shaders. Son but est d'accélérer la
 recherche : envoyer du travail au GPU doit être trivial, tout en gardant environ 90 % du
 contrôle qu'offre une API native ([P1](design-notes/decisions.md#p1)).
+{ .chapo }
 
 !!! info "État d'avancement"
-    La phase de conception est terminée et l'implémentation a commencé (jalon 2 du plan).
-    Aujourd'hui, RI exécute du calcul sur les deux backends : GPU et devices, mémoire et
-    buffers placés, tas de descripteurs bindless, pipelines de calcul avec données racine,
-    listes de commandes, barrières, et soumission avec points de timeline. Commencez par
+    La conception et la première version (v1, jalons 1 à 4 du plan) sont implémentées
+    sur les deux backends : GPU et devices, mémoire et buffers placés, tas de descripteurs
+    bindless, pipelines de calcul et graphiques avec données racine, textures et sections
+    de rendu, listes de commandes, barrières, soumission avec points de timeline,
+    swapchain, exécution indirecte, requêtes, ray tracing en ligne, work graphs (D3D12
+    uniquement), accès natif et aides optionnelles. Commencez par
     [votre premier dispatch de calcul](getting-started/first-compute.md). Chaque
     fonctionnalité reçoit sa page ici au moment où elle est implémentée : une fonctionnalité
     n'est pas terminée tant que sa page n'existe pas.
@@ -17,13 +20,13 @@ contrôle qu'offre une API native ([P1](design-notes/decisions.md#p1)).
 ## Organisation du site
 
 1. **[Premiers pas](getting-started/build.md)** : compiler la bibliothèque et lancer les tests.
-2. **Concepts** : les idées qui traversent plusieurs fonctions, comme
+2. **Concepts** : les principes transversaux utilisés par plusieurs fonctions, comme
    [le canal d'erreurs](concepts/error-channel.md) et [la validation](concepts/validation.md).
-3. **[Référence](reference/index.md)** : une page par fonction ou structure publique.
+3. **[Référence](reference/index.md)** : les pages des fonctions et structures publiques.
 4. **[Accès natif](native/index.md)** : comment atteindre les objets Vulkan ou D3D12
    derrière RI.
-5. **[Aides](helpers/index.md)** : des commodités optionnelles construites sur RI, chacune
-   remplaçable par la vôtre.
+5. **[Aides](helpers/index.md)** : des utilitaires optionnels construits uniquement sur
+   l'API publique de RI, que vous pouvez remplacer par les vôtres.
 6. **[Notes de conception](design-notes/index.md)** : le journal des décisions. Les pages
    citent les décisions par leur numéro (P60, P92…).
 
@@ -66,5 +69,5 @@ manière directe de le faire avec l'API native seule.
 - **Langue** : l'icône en forme de globe change de langue.
 - **Version** : une fois les versions publiées, un sélecteur à côté du titre bascule entre
   `latest` (la dernière version publiée) et `dev` (la branche de développement).
-- **Hors ligne** : le site construit fonctionne sans serveur. Ouvrez directement
-  `index.html` depuis le dossier de construction dans votre navigateur.
+- **Hors ligne** : le site généré fonctionne sans serveur. Ouvrez directement
+  `docs/site/site/index.html` dans votre navigateur.

@@ -1,6 +1,6 @@
 # Reference
 
-One page per public function or structure of RI. Every page has the same shape:
+One page per public function, structure, or closely related group in RI. Every page has the same shape:
 
 1. **What it does**: a plain explanation.
 2. **Signature**: generated from the header, so it is always current.
@@ -11,11 +11,11 @@ One page per public function or structure of RI. Every page has the same shape:
 
 ## How names work
 
-You write `RI::createDevice`, whatever the backend. Each backend defines its own functions
-in its own namespace (`RI::Vk::`, `RI::D3D12::`), and `<RI/RI.hpp>` makes `RI::` name the
-backend your target links ([P83](../design-notes/decisions.md#p83),
+You write `RI::createDevice`, regardless of the backend. Each backend defines its own
+functions in its own namespace (`RI::Vk::` or `RI::D3D12::`), and `<RI/RI.hpp>` aliases
+`RI::` to the backend your target links ([P83](../design-notes/decisions.md#p83),
 [P90](../design-notes/decisions.md#p90)). Functions that expose Vulkan or D3D12 types are
-not reachable through `RI::`; they are under [Native access](../native/index.md).
+not reachable through `RI::`; they live under [Native access](../native/index.md).
 
 RI objects are **plain structs with public fields** and operations are **free functions**
 ([P81](../design-notes/decisions.md#p81), [P82](../design-notes/decisions.md#p82)).
@@ -34,8 +34,8 @@ RI::Device device = RI::createDevice({.gpu = chosen});
 | [`RI::createDevice`, `RI::destroyDevice`](createDevice.md) | Open a GPU for use, and close it. |
 | [`RI::Gpu`](Gpu.md) | The facts about one GPU: name, vendor, memory, ID. |
 | [`RI::DeviceDesc`, `RI::Device`](DeviceDesc.md) | What you pass to `createDevice`, and what you get back. |
-| [`RI::DeviceLimits`](DeviceLimits.md) | Heap sizes, root data size, `eGPUUpload` availability, timestamp frequency. |
-| [`RI::Window`](Window.md) | A window's OS handles, for the future swapchain. |
+| [`RI::DeviceLimits`](DeviceLimits.md) | Descriptor heap limits, root data size, `eGPUUpload` availability, timestamp frequency, and optional feature flags. |
+| [`RI::Window`](Window.md) | A window's OS handles, passed when creating a swapchain. |
 
 ## Memory and buffers
 
@@ -58,8 +58,9 @@ RI::Device device = RI::createDevice({.gpu = chosen});
 
 | Page | What it is for |
 |---|---|
-| [`RI::createDescriptorHeap`, `RI::destroyDescriptorHeap`](descriptorHeap.md) | The heap bindless shaders index. |
-| [`RI::writeDescriptors`](writeDescriptors.md) | Texture and buffer views in heap slots. |
+| [`RI::createDescriptorHeap`, `RI::destroyDescriptorHeap`](descriptorHeap.md) | Create and destroy the descriptor heap that bindless shaders index. |
+| [`RI::writeDescriptors`](writeDescriptors.md) | Write texture and buffer views into descriptor heap slots. |
+| [`RI::writeSamplers`](writeSamplers.md) | Write sampler descriptions into the heap's sampler slots. |
 
 ## Pipelines
 
@@ -74,16 +75,20 @@ RI::Device device = RI::createDevice({.gpu = chosen});
 |---|---|
 | [`RI::createCommandList`, `RI::resetCommandList`, `RI::destroyCommandList`](commandList.md) | Lists to record GPU work into, reused after their timeline point. |
 | [`RI::cmdBegin`, `RI::cmdEnd`](cmdBegin.md) | Open and close a list for recording. |
-| [`RI::cmdSetHeap`](cmdSetHeap.md) | The descriptor heap shaders index (before the pipeline). |
-| [`RI::cmdSetPipeline`](cmdSetPipeline.md) | The shader that dispatches run. |
-| [`RI::cmdSetRootData`](cmdSetRootData.md) | The shader's root data. |
+| [`RI::cmdSetHeap`](cmdSetHeap.md) | Bind the descriptor heap that shaders index (must be called before `cmdSetPipeline`). |
+| [`RI::cmdSetPipeline`](cmdSetPipeline.md) | Bind the compute or graphics pipeline that subsequent dispatches or draws run. |
+| [`RI::cmdSetRootData`](cmdSetRootData.md) | Set the root data passed to shaders. |
 | [`RI::cmdDispatch`](cmdDispatch.md) | Run a compute shader. |
 | [`RI::cmdBarrier`](cmdBarrier.md) | Make earlier writes visible to later commands. |
 | [`RI::cmdCopyBuffer`](cmdCopyBuffer.md) | Copy bytes between buffers. |
+| [`RI::copyLayout` and texture copies](copies.md) | Copy texels between buffers and textures, or between two textures. |
 | [`RI::cmdBeginRendering`, `RI::cmdEndRendering`](cmdBeginRendering.md) | Rendering sections: attachments, load and store operations. |
+| [`RI::cmdSetViewport`, `RI::cmdSetScissor`, `RI::cmdSetStencilReference`](cmdSetViewport.md) | Override a rendering section's viewport, scissor, or stencil reference. |
 | [`RI::cmdDraw`](cmdDraw.md) | Draw vertices in a rendering section. |
+| [`RI::cmdExecuteIndirect`, level 2](indirect.md) | Run draws or dispatches whose arguments the GPU wrote into a buffer. |
 | [`RI::cmdDiscard`](cmdDiscard.md) | Reset a texture that takes over another resource's memory. |
-| [`RI::cmdClearTexture`, `RI::cmdClearBuffer`](cmdClear.md) | Clears outside rendering sections. |
+| [`RI::cmdResolve`, `resolveTo`](resolve.md) | Turn a multisampled texture into a single-sampled one. |
+| [`RI::cmdClearTexture`, `RI::cmdClearBuffer`](cmdClear.md) | Clear textures or buffers outside rendering sections. |
 | [`RI::cmdWriteSmallData`](cmdWriteSmallData.md) | A few values written into a buffer from the command list. |
 | [`RI::cmdWriteTimestamp`, `RI::cmdResolveQueries`, `RI::cmdResetQueries`](timestamps.md) | Measure GPU time. |
 
@@ -91,12 +96,37 @@ RI::Device device = RI::createDevice({.gpu = chosen});
 
 | Page | What it is for |
 |---|---|
-| [`RI::createQueryPool`, `RI::destroyQueryPool`, `RI::resetQueries`](queryPool.md) | Pools of timestamp queries. |
+| [`RI::createQueryPool`, `RI::destroyQueryPool`, `RI::resetQueries`](queryPool.md) | Pools of timestamp, occlusion, or pipeline-statistics queries. |
+| [`RI::cmdBeginQuery`, `RI::pipelineStatisticsLayout`](queries.md) | Occlusion and pipeline-statistics queries, and how to read their results. |
 
 ## Submission
 
 | Page | What it is for |
 |---|---|
 | [`RI::submit`, `RI::wait`, `RI::isReached`](submit.md) | Send work to the GPU; know when it is done. |
+
+## Ray tracing
+
+| Page | What it is for |
+|---|---|
+| [Acceleration structures](raytracing.md) | Inline ray tracing: build acceleration structures and cast rays with `RayQuery` from any shader. |
+
+## Work graphs
+
+| Page | What it is for |
+|---|---|
+| [`RI::createWorkGraph`, `RI::cmdDispatchGraph`](workgraphs.md) | Compute shaders that launch each other on the GPU (D3D12 only). |
+
+## Swapchains
+
+| Page | What it is for |
+|---|---|
+| [`RI::createSwapchain`, `RI::acquire`, `RI::present`](swapchain.md) | Show rendered frames in a window. |
+
+## Debugging
+
+| Page | What it is for |
+|---|---|
+| [`RI::setName`, `RI::cmdBeginMarker`, `RI::cmdEndMarker`](debugging.md) | Name objects and mark regions of command lists for debugging tools. |
 
 What is still missing is listed in the [coverage report](../about/coverage.md).

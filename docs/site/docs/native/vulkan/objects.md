@@ -6,24 +6,25 @@ symbols: [RI::Vk::native, RI::Vk::NativeDescriptorHeap, RI::Vk::NativePipeline, 
 
 ## What it does
 
-Every RI object has a `RI::Vk::native(...)` overload in `<RI/Vk/Native.hpp>` that returns the
-Vulkan handle(s) behind it ([P84](../../design-notes/decisions.md#p84)). Use them to call
-Vulkan functions RI does not wrap: naming objects for debuggers, querying properties,
-recording a native command.
+The core RI objects have `RI::Vk::native(...)` overloads in `<RI/Vk/Native.hpp>` that return
+the underlying Vulkan handle(s) ([P84](../../design-notes/decisions.md#p84)). Use these handles
+to call Vulkan functions that RI does not wrap, such as naming objects for debuggers, querying
+properties, or recording native commands.
 
 | RI object | `RI::Vk::native(...)` returns |
 |---|---|
-| `Device` | `NativeDevice`: instance, physical device, device, function table, queue (see [device creation](device-creation.md)) |
+| `Device` | `NativeDevice`: instance, physical device, device, function table, graphics queue, API version, and layout mode (see [device creation](device-creation.md)) |
 | `Memory` | `VkDeviceMemory` |
 | `Buffer` | `VkBuffer` |
-| `DescriptorHeap` | `NativeDescriptorHeap`: the descriptor pool and the two sets (set 0: views, set 1: samplers) |
+| `DescriptorHeap` | `NativeDescriptorHeap`: the `VkDescriptorPool` and the two `VkDescriptorSet` handles (`resourceSet` at set 0 for views, `samplerSet` at set 1 for samplers) |
 | `Pipeline` | `NativePipeline`: the `VkPipeline` and its `VkPipelineLayout` |
 | `CommandList` | `VkCommandBuffer` |
-| `Texture` | `NativeTexture`: the `VkImage` and the layout it rests in |
+| `Texture` | `NativeTexture`: the `VkImage` and `restingLayout` (the `VkImageLayout` it rests in) |
 | `TextureView` | `VkImageView` |
 | `QueryPool` | `VkQueryPool` |
 
-The handles are **borrowed**: RI destroys them when you destroy the RI object.
+The returned handles are **borrowed**: RI owns them and destroys them when you destroy the RI
+object (unless you imported the object).
 
 ## Signature
 
@@ -53,10 +54,10 @@ Device-level functions such as `vkCmdFillBuffer` go through the device's functio
 ## Example: a native command on an RI texture
 
 RI hides image layouts ([Image layouts are RI's business](../../concepts/layouts.md)), but a
-native command may need a specific one. `NativeTexture::restingLayout` is the layout the texture
-is in between RI's operations, which depends on its usage and on the device's
-[layout mode](device-creation.md#example-force-a-layout-mode). Move the texture out of it,
-record the native command, and move it back:
+native command may need a specific layout. `NativeTexture::restingLayout` is the `VkImageLayout`
+the texture is in between RI operations; it depends on the texture's usage and format and on
+the device's [layout mode](device-creation.md#example-force-a-layout-mode). Transition the
+texture out of `restingLayout`, record the native command, and transition it back:
 
 ```cpp
 --8<-- "snippets/vulkan/native-device.cpp:native-texture"
@@ -88,21 +89,26 @@ record the native command, and move it back:
 
 ## Rules
 
-- Do not destroy or free a handle RI owns; destroy the RI object instead.
-- A native command recorded between RI commands must leave the state RI relies on as it was:
-  the bound pipeline, its layout, the heap's descriptor sets and the push constants. Commands
-  that bind nothing (fills, copies, queries, debug labels) are safe. Native sections that save
-  and restore RI's state are planned ([P27](../../design-notes/decisions.md#p27),
+- Do not destroy or free a handle that RI owns; destroy the RI object instead.
+- If you record native commands directly on `RI::Vk::native(cmd)` between RI commands, leave
+  the state RI relies on unchanged: the bound pipeline, its pipeline layout, the descriptor
+  heap's sets, push constants, and (inside a rendering section) the viewport, scissor, and
+  stencil reference. Commands that bind no state (such as fills, copies, queries, and debug
+  labels) are safe on their own. If your native commands change state or texture layouts, wrap
+  them in a [native section](../sections.md) (`beginNative` / `endNative`) so RI saves and
+  restores its state ([P27](../../design-notes/decisions.md#p27),
   [P70](../../design-notes/decisions.md#p70)).
-- **A texture must be in its resting layout whenever RI uses it**: return every texture you
-  moved before the next RI command that may touch it, and before the command list ends
-  ([P27](../../design-notes/decisions.md#p27)). Native sections that do this bookkeeping are
-  planned. Shader descriptors of RI's textures name the resting layout (`GENERAL` for storage
-  views).
+- **A texture must be in its resting layout whenever RI uses it.** Transition every texture you
+  moved back to `restingLayout`—either with your own barrier or by passing it to
+  `endNative`—before the next RI command that may touch it and before the command list ends
+  ([P27](../../design-notes/decisions.md#p27)). RI writes shader descriptors for textures using
+  `restingLayout` (`VK_IMAGE_LAYOUT_GENERAL` for storage views).
 - Synchronize native work with barriers as usual; RI's [`cmdBarrier`](../../reference/cmdBarrier.md)
-  covers native commands too, by stage.
-- A descriptor written natively into the heap's set must use a type from RI's mutable list:
-  sampled or storage image, uniform or storage texel buffer, uniform or storage buffer.
+  covers native commands as well, by pipeline stage.
+- A descriptor written natively into `NativeDescriptorHeap::resourceSet` (set 0) must use a
+  type from RI's mutable descriptor list: sampled image, storage image, uniform texel buffer,
+  storage texel buffer, uniform buffer, storage buffer, or (when ray tracing is enabled)
+  acceleration structure (`VK_DESCRIPTOR_TYPE_ACCELERATION_STRUCTURE_KHR`).
 
 ## Related decisions
 

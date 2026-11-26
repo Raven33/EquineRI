@@ -6,29 +6,39 @@ symbols: [RI::createQueryPool, RI::destroyQueryPool, RI::resetQueries, RI::Query
 
 ## What it does
 
-A **query pool** holds `count` queries of one type that command lists write into
-([P51](../design-notes/decisions.md#p51)):
+A **query pool** holds `desc.count` queries of a single `QueryType` that command lists can
+write into ([P51](../design-notes/decisions.md#p51)):
 
-- `QueryType::eTimestamp`: one 64-bit GPU tick count per query (see
-  [Timestamps](../concepts/timestamps.md));
-- `QueryType::eOcclusion`: one 64-bit count of samples that passed the depth and stencil
-  tests, and the counter types `ePipelineStatistics` (classic draws and dispatches),
-  `eMeshPipelineStatistics` (mesh draws) and `eMeshPrimitives`
-  ([P105](../design-notes/decisions.md#p105)), whose results are laid out as
-  [`pipelineStatisticsLayout(device, type)`](queries.md) says. All are measured with
-  [`cmdBeginQuery` / `cmdEndQuery`](queries.md). `eMeshPrimitives` is reported unsupported
-  on a GPU that cannot count it.
+- `QueryType::eTimestamp`: stores one 64-bit GPU tick count per query (see
+  [Timestamps](../concepts/timestamps.md)).
+- `QueryType::eOcclusion`: stores one 64-bit count of samples that passed the depth and
+  stencil tests.
+- `QueryType::ePipelineStatistics`: stores pipeline counter values for classic
+  vertex-shader draws and compute dispatches.
+- `QueryType::eMeshPipelineStatistics`: stores pixel-shader and compute invocation counts,
+  which are allowed around mesh draws where Vulkan forbids `ePipelineStatistics`
+  ([P105](../design-notes/decisions.md#p105)).
+- `QueryType::eMeshPrimitives`: counts the primitives output by mesh shaders. On GPUs that
+  cannot count mesh primitives, `RI::createQueryPool` reports an **unsupported** error.
 
-- `RI::createQueryPool(device, desc)` creates a pool, already **reset**: every query can be
-  written;
-- `RI::resetQueries(device, pool, first, count)` resets queries `first` to
-  `first + count - 1` **on the CPU**, after their results were read. It costs no GPU work (and
-  does nothing on D3D12, whose queries need no reset) ([P71](../design-notes/decisions.md#p71));
-- `RI::destroyQueryPool(device, pool)` destroys it.
+Occlusion and counter queries (`eOcclusion`, `ePipelineStatistics`,
+`eMeshPipelineStatistics`, and `eMeshPrimitives`) are recorded with
+[`cmdBeginQuery` / `cmdEndQuery`](queries.md). Counter query results are laid out according
+to [`pipelineStatisticsLayout(device, type)`](queries.md).
 
-Write timestamps with [`cmdWriteTimestamp`](timestamps.md), copy their results to a buffer with
-[`cmdResolveQueries`](timestamps.md), and reset in a command list with
-[`cmdResetQueries`](timestamps.md).
+Use these functions to manage a pool's lifetime and reset state:
+
+- `RI::createQueryPool(device, desc)` creates a pool whose queries are already **reset**, so
+  every query can be written immediately without an initial reset.
+- `RI::resetQueries(device, pool, first, count)` resets queries `first` through
+  `first + count - 1` **on the CPU** after their results have been read. It submits no GPU
+  work, and it does nothing on D3D12 because D3D12 queries do not need to be reset
+  ([P71](../design-notes/decisions.md#p71)).
+- `RI::destroyQueryPool(device, pool)` destroys the pool.
+
+To record and read queries, write timestamps with [`cmdWriteTimestamp`](timestamps.md),
+copy query results to a buffer with [`cmdResolveQueries`](timestamps.md), and reset queries
+inside a command list with [`cmdResetQueries`](timestamps.md).
 
 ## Signature
 
@@ -68,9 +78,10 @@ Write timestamps with [`cmdWriteTimestamp`](timestamps.md), copy their results t
     --8<-- "snippets/vulkan/textures.cpp:create-query-pool"
     ```
 
-    What to watch for: a new query pool is **not** reset; reset it before its first use
-    (`vkResetQueryPool` from the CPU needs `hostQueryReset`, core in Vulkan 1.2, which RI
-    requires). A query written twice without a reset in between is invalid.
+    What to watch for: a new Vulkan query pool is **not** reset on creation, so you must reset
+    its queries before their first use (`vkResetQueryPool` from the CPU requires
+    `hostQueryReset`, which is core in Vulkan 1.2 and required by RI). Writing to a query
+    twice without a reset in between is invalid.
 
 === "D3D12"
 
@@ -83,12 +94,17 @@ Write timestamps with [`cmdWriteTimestamp`](timestamps.md), copy their results t
 
 ## Rules and errors
 
-- Reset queries only when the GPU is done with them (after the
+- Reset queries only after the GPU is done with them (after the
   [timeline point](../concepts/timeline.md) of the submission that wrote or resolved them).
-- `first` and `count` must be inside the pool (**programmer error** in validation builds).
-- Destroy a pool only when the GPU no longer uses it. `QueryPool` is a thin value: copies refer
-  to the same pool ([P81](../design-notes/decisions.md#p81)).
-- Occlusion and pipeline-statistics queries are written with `cmdBeginQuery` and
+- In `RI::resetQueries`, `first` and `count` must stay within the pool (`first + count <= pool.count`).
+  On Vulkan, an out-of-range slice reports a **programmer error** in validation builds.
+- `RI::createQueryPool` with `QueryType::eMeshPrimitives` reports an **unsupported** error if
+  the GPU cannot count mesh primitives.
+- Destroy a pool only after the GPU has finished using it. `QueryPool` is a thin handle
+  value: copies refer to the same underlying pool ([P81](../design-notes/decisions.md#p81)),
+  and destroying one invalidates all copies.
+- Occlusion and counter queries (`eOcclusion`, `ePipelineStatistics`,
+  `eMeshPipelineStatistics`, and `eMeshPrimitives`) are written with `cmdBeginQuery` and
   `cmdEndQuery` ([queries](queries.md)).
 
 ## Related decisions

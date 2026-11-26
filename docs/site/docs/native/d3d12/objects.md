@@ -6,26 +6,27 @@ symbols: [RI::D3D12::native, RI::D3D12::NativeDescriptorHeap, RI::D3D12::NativeP
 
 ## What it does
 
-Every RI object has a `RI::D3D12::native(...)` overload in `<RI/D3D12/Native.hpp>` that returns
-the D3D12 object(s) behind it ([P84](../../design-notes/decisions.md#p84)). Use them for what
-RI does not wrap: names for PIX, feature queries, a native command.
+The core RI objects have `RI::D3D12::native(...)` overloads in `<RI/D3D12/Native.hpp>` that
+return the D3D12 object(s) behind them ([P84](../../design-notes/decisions.md#p84)). Use them for
+operations RI does not wrap, such as setting debug names for PIX, querying device features, or
+recording native commands.
 
 | RI object | `RI::D3D12::native(...)` returns |
 |---|---|
-| `Device` | `NativeDevice`: factory, adapter, device, DIRECT queue, feature level (see [device creation](device-creation.md)) |
+| `Device` | `NativeDevice`: factory, adapter, device, `DIRECT` queue, and feature level (see [device creation](device-creation.md)) |
 | `Memory` | `ID3D12Heap *` |
 | `Buffer` | `ID3D12Resource *` |
 | `DescriptorHeap` | `NativeDescriptorHeap`: the shader-visible `CBV_SRV_UAV` and `SAMPLER` heaps |
 | `Pipeline` | `NativePipeline`: the `ID3D12PipelineState` and the root signature RI built |
 | `CommandList` | `ID3D12GraphicsCommandList7 *` |
 | `Texture` | `NativeTexture`: the `ID3D12Resource *` and the layout it rests in |
-| `QueryPool` | `ID3D12QueryHeap *` (a `TIMESTAMP` query heap) |
+| `QueryPool` | `ID3D12QueryHeap *` (whose heap type matches `QueryPoolDesc::type`) |
 
-A `TextureView` has no native object on D3D12: D3D12 has no view objects, only descriptors.
-RI keeps the view's render-target and depth-stencil descriptors in its own CPU-only heaps.
+A `TextureView` has no native object on D3D12 because D3D12 has no view objects, only descriptors.
+RI stores each view's render-target and depth-stencil descriptors in its own CPU-only heaps.
 
-The pointers are **borrowed**: RI keeps its references and releases them when you destroy
-the RI object. Call `AddRef` to keep one longer.
+All returned pointers are **borrowed**: RI keeps its references and releases them when you destroy
+the RI object. Call `AddRef` if you need a pointer to outlive the RI object.
 
 ## Signature
 
@@ -51,10 +52,11 @@ the RI object. Call `AddRef` to keep one longer.
 
 ## Example: a texture and its resting layout
 
-`NativeTexture::restingLayout` is the layout the texture is in between RI's operations
+`NativeTexture::restingLayout` is the layout the texture rests in between RI operations
 ([Image layouts are RI's business](../../concepts/layouts.md)): `DIRECT_QUEUE_COMMON` for
-textures that shaders or copies use, `RENDER_TARGET` or `DEPTH_STENCIL_WRITE` for attachment-only
-textures. Native code that moves a texture to another layout returns it there.
+textures that shaders or copies use, or `RENDER_TARGET` / `DEPTH_STENCIL_WRITE` for
+attachment-only textures. If native code transitions a texture to another layout, it must return
+the texture to `restingLayout` before RI uses it again.
 
 ```cpp
 --8<-- "snippets/d3d12/native-device.cpp:native-texture"
@@ -86,20 +88,24 @@ textures. Native code that moves a texture to another layout returns it there.
 
 ## Rules
 
-- Do not `Release` a pointer you did not `AddRef`.
-- A native command recorded between RI commands must leave the state RI relies on as it was:
-  the descriptor heaps, the root signature, the pipeline state and the root constants.
-  Commands that set nothing (copies, `WriteBufferImmediate`, queries, markers) are safe. Native
-  sections that save and restore RI's state are planned
-  ([P27](../../design-notes/decisions.md#p27), [P70](../../design-notes/decisions.md#p70)).
-- **A texture must be in its resting layout whenever RI uses it**: return every texture you
-  moved, with an enhanced texture barrier, before the next RI command that may touch it and
-  before the command list ends ([P27](../../design-notes/decisions.md#p27)).
-- RI's buffers are placed resources in the `UNDEFINED` layout (enhanced barriers); synchronize
-  native work with RI's [`cmdBarrier`](../../reference/cmdBarrier.md) or your own global
-  barriers.
-- RI's root signatures put root data at parameter 0 (`b0, space999`) and set the
-  heap-indexing flags.
+- Do not call `Release` on a borrowed pointer unless you called `AddRef` on it first.
+- If you record native commands directly on `RI::D3D12::native(cmd)` between RI commands, leave
+  the state RI relies on unchanged: the descriptor heaps, root signature, pipeline state, and root
+  constants. Commands that bind no state (such as copies, `WriteBufferImmediate`, queries, and
+  debug markers) are safe on their own. If your native commands change state or texture layouts,
+  wrap them in a [native section](../sections.md) (`beginNative` / `endNative`) so RI saves and
+  restores its state ([P27](../../design-notes/decisions.md#p27),
+  [P70](../../design-notes/decisions.md#p70)).
+- **A texture must be in its resting layout whenever RI uses it**: transition every texture you
+  moved back to `restingLayout` with an enhanced texture barrier—either directly or through
+  `endNative`—before the next RI command that may touch it and before the command list ends
+  ([P27](../../design-notes/decisions.md#p27)).
+- RI's buffers are placed resources that stay in the `UNDEFINED` layout (enhanced barriers), so
+  they never need layout transitions; synchronize native buffer work with RI's
+  [`cmdBarrier`](../../reference/cmdBarrier.md) or your own global barriers.
+- RI's root signatures enable `CBV_SRV_UAV_HEAP_DIRECTLY_INDEXED` and
+  `SAMPLER_HEAP_DIRECTLY_INDEXED`, and place root constants at parameter 0 (`b0, space999`) when
+  the shader declares root data.
 
 ## Related decisions
 

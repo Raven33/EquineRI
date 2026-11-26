@@ -6,19 +6,14 @@ symbols: [RI::formatSupported]
 
 ## What it does
 
-Not every GPU supports every format for every use. `RI::formatSupported(device, format, usage,
-samples)` answers whether a texture of `format` can be created with **every** usage in `usage`
-and with `samples` samples per texel (1 by default) on this device
-([P58](../design-notes/decisions.md#p58)). It creates nothing.
+Not every GPU supports every texture format for every use. `RI::formatSupported(device, format, usage, samples)` checks whether a texture of `format` can be created on `device` with **every** usage flag in `usage` and with `samples` samples per texel (`1` by default) ([P58](../design-notes/decisions.md#p58)). It only queries device capabilities and creates no GPU resources.
 
-Ask before relying on a format that varies between GPUs, and choose a fallback:
+Call `RI::formatSupported` before relying on a format, usage, or sample count that varies between GPUs, and choose a fallback when it returns `false`:
 
-- `eD24UnormS8Uint` is missing on AMD GPUs with Vulkan: fall back to `eD32FloatS8Uint`;
-- storage use (`eStorage`) of 8-bit and packed formats, and MSAA sample counts above 4, vary
-  between GPUs.
+- `Format::eD24UnormS8Uint` is not supported on AMD GPUs with Vulkan; fall back to `Format::eD32FloatS8Uint`.
+- Storage use (`TextureUsage::eStorage`) of 8-bit and packed formats, as well as MSAA sample counts above 4, vary between GPUs.
 
-Formats that every GPU at RI's hardware floor supports for a use (for example `eRGBA8Unorm`
-render targets, `eD32Float` depth) need no question.
+Formats that every GPU at RI's hardware floor supports for a given use (such as `Format::eRGBA8Unorm` render targets or `Format::eD32Float` depth textures) do not need to be queried.
 
 ## Signature
 
@@ -48,9 +43,7 @@ render targets, `eD32Float` depth) need no question.
     --8<-- "snippets/vulkan/textures.cpp:check-format"
     ```
 
-    What to watch for: the format features (`optimalTilingFeatures`) answer per use; the
-    sample counts and size limits are a separate question about one exact image
-    (`vkGetPhysicalDeviceImageFormatProperties2`), which RI also asks.
+    What to watch for: `optimalTilingFeatures` reports which usages a format supports on its own, whereas supported sample counts and image size limits require a separate query for a specific image configuration (`vkGetPhysicalDeviceImageFormatProperties2`), which RI also calls.
 
 === "D3D12"
 
@@ -58,18 +51,13 @@ render targets, `eD32Float` depth) need no question.
     --8<-- "snippets/d3d12/textures.cpp:check-format"
     ```
 
-    What to watch for: `Support1` and `Support2` are bit sets; sampled depth textures are
-    checked through the shader-readable format of the same bits (for example `R32_FLOAT` for
-    `D32_FLOAT`).
+    What to watch for: `Support1` and `Support2` are bitmasks. Sampled depth textures are checked using the shader-readable format of the same bit layout (for example, `DXGI_FORMAT_R32_FLOAT` for `DXGI_FORMAT_D32_FLOAT`), and MSAA sample counts above 1 require checking `D3D12_FEATURE_MULTISAMPLE_QUALITY_LEVELS`.
 
 ## Rules and errors
 
-- Usage mapping: `eSampled` needs sampled reads, `eStorage` typed storage writes,
-  `eRenderTarget` color attachment, `eDepthStencil` depth attachment. On Vulkan, `eStorage`,
-  `eRenderTarget` and `eDepthStencil` also need transfer writes (RI's clears use them).
-- `eUndefined` is never supported.
-- Creating a texture with an unsupported combination is not checked by RI: the native call or
-  the validation layer fails. Ask first.
+- Usage mapping: `TextureUsage::eSampled` requires sampled shader reads, `TextureUsage::eStorage` requires typed storage writes, `TextureUsage::eRenderTarget` requires color-attachment support, and `TextureUsage::eDepthStencil` requires depth-stencil attachment support. On Vulkan, `TextureUsage::eCopySrc` also requires transfer-source support, and `TextureUsage::eCopyDst`, `TextureUsage::eStorage`, `TextureUsage::eRenderTarget`, and `TextureUsage::eDepthStencil` also require transfer-destination support (because RI's clears use transfer writes).
+- `Format::eUndefined` is never supported and always returns `false`.
+- `RI::createTexture` does not check `RI::formatSupported`: if you create a texture with an unsupported combination, the native creation call (`vkCreateImage` or `CreatePlacedResource2`) or the backend validation layer fails. Call `RI::formatSupported` first.
 
 ## Related decisions
 

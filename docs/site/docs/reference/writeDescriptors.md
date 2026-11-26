@@ -6,10 +6,13 @@ symbols: [RI::writeDescriptors, RI::DescriptorWrite, RI::Descriptor, RI::ReadVie
 
 ## What it does
 
-`RI::writeDescriptors(device, heap, writes)` writes a list of descriptors into heap slots. Each
-`RI::DescriptorWrite` names a **slot** and a **descriptor**: one of three views
-([P87](../design-notes/decisions.md#p87)). Read and read-write views name either a **texture
-view** (`.texture`) or a **buffer range** (`.buffer`); constant buffer views name a buffer.
+`RI::writeDescriptors(device, heap, writes)` writes a list of descriptors into slots of a resource
+`RI::DescriptorHeap`. Each `RI::DescriptorWrite` names a **slot** and a **descriptor**, which is
+one of `RI::ReadView`, `RI::ReadWriteView`, `RI::ConstantBufferView`, or
+`RI::AccelerationStructureView` ([P87](../design-notes/decisions.md#p87); see
+[ray tracing](raytracing.md) for acceleration structures). `ReadView` and `ReadWriteView` name
+either a **texture view** (`.texture`) or a **buffer range** (`.buffer`); `ConstantBufferView`
+names a buffer range.
 
 | View | Shader type | Usage needed |
 |---|---|---|
@@ -19,19 +22,20 @@ view** (`.texture`) or a **buffer range** (`.buffer`); constant buffer views nam
 | `RI::ReadWriteView{.buffer = buffer}` | `RWStructuredBuffer<T>`, `RWByteAddressBuffer` | `BufferUsage::eReadWrite` |
 | `RI::ConstantBufferView` | `ConstantBuffer<T>` | `BufferUsage::eConstant` |
 
-A texture view comes from the texture (`texture.view`, the whole texture) or from
-[`createView`](view.md) (a mip, a layer range, another format, one aspect). Set either
+A texture view comes either from `texture.view` (the whole texture) or from
+[`createView`](view.md) (a mip range, a layer range, another format, or one aspect). Set either
 `.texture` or `.buffer`, not both: when `.texture` holds a view, the buffer fields are ignored.
-Shaders access textures as they are between operations; there is no layout to give
+You do not pass a texture layout, because RI tracks each texture's layout internally
 ([P16](../design-notes/decisions.md#p16)).
 
-Each buffer view covers part of a buffer: `offset` (bytes) and `size` (bytes; `RI::kWholeSize`, the
-default, means "to the end"). Read and read-write views also have a `stride`: the element size
-of a structured buffer, or **0 for a raw** (byte address) buffer.
+Each buffer view covers a byte range of a buffer: `offset` and `size` in bytes, where the default
+`size` of `RI::kWholeSize` extends to the end of the buffer. `ReadView` and `ReadWriteView` also
+take a `stride`: the element size in bytes for a structured buffer, or `0` for a raw
+(`ByteAddressBuffer` or `RWByteAddressBuffer`) view.
 
-The writes **take effect at once**: there is no "commit" step. You pass a braced list, or a
-span (for example a `std::vector`) built at run time; one write is a list of one
-([P94](../design-notes/decisions.md#p94), D1).
+The writes **take effect immediately**: there is no separate commit step. Pass either a braced list
+(for a single write, pass a one-element list) or a `std::span` built at run time, such as a
+`std::vector` ([P94](../design-notes/decisions.md#p94)).
 
 ## Signature
 
@@ -88,9 +92,9 @@ In the shader, the slot comes from root data:
     ```
 
     What to watch for: in SPIR-V, read-only and read-write structured buffers are both
-    *storage buffers*; constant buffers are *uniform buffers*. Into a mutable descriptor,
-    each write states the concrete type. RI writes the whole list with **one**
-    `vkUpdateDescriptorSets` call.
+    *storage buffers*; constant buffers are *uniform buffers*. Because RI's resource heap uses
+    mutable descriptors, each `VkWriteDescriptorSet` specifies the concrete `VkDescriptorType`.
+    RI writes the whole list with **one** `vkUpdateDescriptorSets` call.
 
     Texture descriptors are *sampled images* and *storage images*, and they name the layout
     the image is in when the shader reads it:
@@ -119,34 +123,37 @@ In the shader, the slot comes from root data:
 
 ## Rules and errors
 
-All checked in validation builds (**programmer error**):
+All of the following are checked in validation builds (**programmer error**):
 
-- the **slot** is inside the heap: `slot 8 is outside the resource heap (it has 8 slots)`;
-- **read and read-write views** start at a multiple of 16 bytes and of the element size
-  (`stride`, or 4 for raw views), are not empty, and cover whole elements;
-- **constant buffer views** start at a multiple of 256 bytes. Their size is **rounded up to
-  256** on both backends, and the rounded size must fit in the buffer: give constant buffers a
-  size that is a multiple of 256;
-- a read or read-write view covers at most `kMaxBufferViewElements` (2^27) elements, on every
-  backend ([P106](../design-notes/decisions.md#p106)): D3D12's limit, so a raw view covers at
-  most 512 MiB. It also covers at most `DeviceLimits::maxBufferViewSize` bytes, and a constant
-  view at most `maxConstantViewSize` (64 KiB, or less on some Vulkan GPUs). For more, use
-  several views, each in its own slot;
-- the buffer or texture is alive (not destroyed).
+- The **slot** must be inside the heap (`slot 8 is outside the resource heap (it has 8 slots)`).
+- **Read and read-write buffer views** must fit in the buffer, be non-empty, start at an
+  `offset` that is a multiple of 16 bytes and of the element size (`stride`, or 4 bytes for raw
+  views), and have a `size` that covers whole elements.
+- **Constant buffer views** must start at an `offset` that is a multiple of 256 bytes. Both
+  backends round `size` up to a multiple of 256 bytes, and the rounded range must fit in the
+  buffer, so size constant buffers in multiples of 256 bytes.
+- A read or read-write buffer view covers at most `kMaxBufferViewElements` (`2^27`) elements on
+  every backend ([P106](../design-notes/decisions.md#p106)), which is D3D12's limit (512 MiB
+  for a raw view). It also covers at most `DeviceLimits::maxBufferViewSize` bytes, and a
+  constant view covers at most `DeviceLimits::maxConstantViewSize` bytes (64 KiB, or less on
+  some Vulkan GPUs). For larger ranges, use several views in separate slots.
+- The heap and the referenced buffer, texture, or acceleration structure must be alive (not
+  destroyed).
 
 Texture views:
 
-- shaders cannot read a view with both depth and stencil: create one with `Aspect::eDepth` or
-  `Aspect::eStencil` (**programmer error** on Vulkan);
-- a `ReadWriteView` needs a format the GPU can store to: sRGB formats cannot be
-  ([`formatSupported`](formatSupported.md) with `eStorage`);
-- a view covering several layers is read as `Texture2DArray`; an MSAA view as `Texture2DMS`.
+- Shaders cannot read a view that has both depth and stencil aspects; create a view with
+  `Aspect::eDepth` or `Aspect::eStencil` (**programmer error** on Vulkan).
+- A `ReadWriteView` requires a format the GPU can store to; sRGB formats cannot be used
+  (check [`formatSupported`](formatSupported.md) with `TextureUsage::eStorage`).
+- A view covering multiple layers is read as `Texture2DArray` (or `TextureCube` for a cube
+  texture), and a multisampled view is read as `Texture2DMS`.
 
 Also:
 
 - Never overwrite a slot that GPU work still in flight may read; wait for its
-  [timeline point](../concepts/timeline.md) ([P59](../design-notes/decisions.md#p59)).
-- Samplers go to the sampler heap with [`writeSamplers`](writeSamplers.md).
+  [timeline point](../concepts/timeline.md) first ([P59](../design-notes/decisions.md#p59)).
+- Samplers go into the sampler heap with [`writeSamplers`](writeSamplers.md).
 
 ## Related decisions
 
@@ -154,7 +161,6 @@ Also:
   `.buffer`.
 - [P73](../design-notes/decisions.md#p73): texture views.
 - [P42](../design-notes/decisions.md#p42): you choose the slots.
-- [P59](../design-notes/decisions.md#p59): writes take effect at once; never overwrite a slot
-  in use.
-- [P94](../design-notes/decisions.md#p94): the batching form (D1) and the view alignment
-  rule.
+- [P59](../design-notes/decisions.md#p59): writes take effect immediately; never overwrite a
+  slot in use.
+- [P94](../design-notes/decisions.md#p94): the batching form and the view alignment rule.

@@ -6,16 +6,20 @@ symbols: [RI::cmdSetPipeline]
 
 ## What it does
 
-`RI::cmdSetPipeline(cmd, pipeline)` chooses the pipeline that the following commands run: a
+`RI::cmdSetPipeline(cmd, pipeline)` selects the pipeline that subsequent commands run: a
 [compute pipeline](pipeline.md) for [`cmdDispatch`](cmdDispatch.md), or a
 [graphics pipeline](graphicsPipeline.md) for [`cmdDraw`](cmdDraw.md) inside a
-[rendering section](../concepts/rendering.md). One pipeline is current at a time on D3D12:
-after a dispatch, set the graphics pipeline again before drawing, and the other way round. It also sets the pipeline's layout (its
-root signature on D3D12) and remembers the shader's root data size, so
-[`cmdSetRootData`](cmdSetRootData.md) can be checked against it.
+[rendering section](../concepts/rendering.md). On D3D12, only one pipeline is active at a time
+(graphics and compute share one slot), so after a dispatch you must set a graphics pipeline
+again before drawing, and after a draw you must set a compute pipeline again before
+dispatching.
 
-You may switch pipelines as often as you like within a list. Set the root data again after a
-switch: each pipeline expects its own.
+The call also updates the active pipeline layout (the root signature on D3D12, and rebinding the
+descriptor heap sets on Vulkan when the layout changes) and records the pipeline's
+`rootDataSize` so [`cmdSetRootData`](cmdSetRootData.md) can validate the size.
+
+You can switch pipelines as often as needed within a command list. After switching, call
+[`cmdSetRootData`](cmdSetRootData.md) again, because each pipeline expects its own root data.
 
 ## Signature
 
@@ -41,8 +45,9 @@ switch: each pipeline expects its own.
     --8<-- "snippets/vulkan/compute.cpp:set-pipeline"
     ```
 
-    What to watch for: binding a pipeline does not bind its layout's descriptor sets or push
-    constants; those are bound separately, with a compatible layout.
+    What to watch for: binding a pipeline does not bind its descriptor sets or push constants;
+    those are bound separately using a `VkPipelineLayout` that is compatible with the
+    pipeline's layout.
 
 === "D3D12"
 
@@ -50,9 +55,9 @@ switch: each pipeline expects its own.
     --8<-- "snippets/d3d12/compute.cpp:set-pipeline"
     ```
 
-    What to watch for: the root signature and the pipeline state are set separately. Setting
-    a root signature clears the root arguments (root constants), so RI sets it only when it
-    changes.
+    What to watch for: the root signature and the pipeline state are set in separate calls.
+    Setting a root signature invalidates the current root arguments (such as root constants),
+    so RI sets a new root signature only when it differs from the current one.
 
 ## Rules and errors
 

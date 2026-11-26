@@ -6,19 +6,22 @@ symbols: [RI::submit, RI::wait, RI::isReached, RI::TimelinePoint, RI::Queue]
 
 ## What it does
 
-- `RI::submit(queue, cmd)` sends a closed [command list](commandList.md) to the GPU and
-  returns at once with a **timeline point**: the value the queue's timeline reaches when the
-  GPU has finished this list ([P20](../design-notes/decisions.md#p20)).
-- `RI::wait(queue, point)` blocks the CPU until the point is reached.
-- `RI::isReached(queue, point)` tells, without blocking, whether it is.
+- `RI::submit(queue, cmd)` sends a closed [command list](commandList.md) (ended with
+  [`cmdEnd`](cmdBegin.md)) to the GPU and returns immediately with a `TimelinePoint`: the
+  value the queue's timeline reaches when the GPU finishes executing this list
+  ([P20](../design-notes/decisions.md#p20)).
+- `RI::wait(queue, point)` blocks the calling thread until `point` is reached.
+- `RI::isReached(queue, point)` returns `true` if `point` has been reached and `false`
+  otherwise, without blocking.
 
-The queue is the device's `device.graphicsQueue`, the only queue in this version
-([P37](../design-notes/decisions.md#p37)). Points of one queue only grow: each submit returns
-a larger value, and reaching a point means every earlier submission is finished too. The
-default point `{0}` is always reached.
+The queue is `device.graphicsQueue`, the only queue in this version
+([P37](../design-notes/decisions.md#p37)). Timeline points on a queue only increase: each
+`submit` call returns a larger `value` than the previous one, and reaching a point means
+every earlier submission on that queue has finished too. A default-constructed point (`{0}`)
+is always reached.
 
-Timeline points are how you know when you may read results, reuse a command list, overwrite a
-descriptor, or destroy an object: see [Timeline points](../concepts/timeline.md).
+Timeline points tell you when you may read results, reuse a command list, overwrite a
+descriptor, or destroy an object; see [Timeline points](../concepts/timeline.md).
 
 ## Signature
 
@@ -75,7 +78,7 @@ Polling instead of blocking:
     ```
 
     What to watch for: the signal value goes in the submission itself
-    (`VkSemaphoreSubmitInfo`, synchronization2). Values must strictly increase.
+    (`VkSemaphoreSubmitInfo` in synchronization2), and signaled values must strictly increase.
 
 === "D3D12"
 
@@ -100,9 +103,14 @@ Polling instead of blocking:
 
 ## Rules and errors
 
-- Submit a list only after [`cmdEnd`](cmdBegin.md), and only once per recording.
-- The device being lost while waiting or polling reports a **device lost** error.
-- In validation builds, submitting a destroyed list is a **programmer error**.
+- Submit a command list only after [`cmdEnd`](cmdBegin.md), and only once per recording.
+- Call `submit` on the [device thread](../concepts/threads.md) (the thread that called
+  `createDevice`). `wait` and `isReached` may be called from any thread
+  ([P106](../design-notes/decisions.md#p106)).
+- In validation builds, submitting a destroyed command list or calling `submit` from
+  another thread reports a **programmer error**.
+- If the device is lost while submitting, waiting, or polling, the call reports a
+  **device lost** error through the [error channel](../concepts/error-channel.md).
 - `wait` has no timeout in this version.
 
 ## Related decisions
@@ -111,3 +119,5 @@ Polling instead of blocking:
 - [P37](../design-notes/decisions.md#p37): one graphics queue in v1.
 - [P56](../design-notes/decisions.md#p56): lists are reused after their point.
 - [P94](../design-notes/decisions.md#p94): submission (7).
+- [P106](../design-notes/decisions.md#p106): `wait` and `isReached` on any thread; `submit`
+  on the device thread.

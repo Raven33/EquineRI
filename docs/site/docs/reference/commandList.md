@@ -6,19 +6,24 @@ symbols: [RI::createCommandList, RI::destroyCommandList, RI::resetCommandList, R
 
 ## What it does
 
-A **command list** is where you record GPU work: copies, dispatches, barriers. Recording
-writes each native command at once ([P34](../design-notes/decisions.md#p34)); nothing runs
-until you [`submit`](submit.md) the list.
+A **command list** records GPU work such as copies, draws, dispatches, and barriers. Each
+recording call writes its native command immediately ([P34](../design-notes/decisions.md#p34)),
+and nothing executes on the GPU until you [`submit`](submit.md) the list.
 
-- `RI::createCommandList(device)` creates an empty list with **its own native command memory**
-  (a Vulkan command pool, a D3D12 command allocator) ([P56](../design-notes/decisions.md#p56)).
-- `RI::resetCommandList(cmd)` throws the recorded commands away so the list can be recorded
-  again. Call it only when the list's last submission has finished (its
+- `RI::createCommandList(device, name)` creates an empty command list with **its own native
+  command memory** (a Vulkan command pool or a D3D12 command allocator)
+  ([P56](../design-notes/decisions.md#p56)). The optional `name` labels the list in GPU
+  debuggers and validation messages.
+- `RI::resetCommandList(cmd)` discards the recorded commands so the list can be recorded
+  again. Call it only after the list's last submission has finished (its
   [timeline point](../concepts/timeline.md) is reached).
-- `RI::destroyCommandList(device, cmd)` destroys it, under the same condition.
+- `RI::destroyCommandList(device, cmd)` destroys the command list and its native command
+  memory, and resets `cmd` to `{}`. Call it only after the list's last submission has
+  finished.
 
-The life of a list: create once; then, repeatedly, [`cmdBegin`](cmdBegin.md), record,
-`cmdEnd`, `submit` once, wait for the point, `resetCommandList`.
+A typical command list lifecycle is: create the list once, then repeat
+[`cmdBegin`](cmdBegin.md), record commands, `cmdEnd`, `submit` once, wait for its timeline
+point, and `resetCommandList`.
 
 ## Signature
 
@@ -73,22 +78,26 @@ Recording it again after its point is reached:
     --8<-- "snippets/d3d12/compute.cpp:reset"
     ```
 
-    What to watch for: the allocator owns the memory, the list records into it. Resetting
-    the allocator while the GPU still executes the list is undefined behaviour.
+    What to watch for: the allocator owns the memory, and the list records into it. Resetting
+    the allocator while the GPU is still executing the list is undefined behaviour.
 
 ## Rules and errors
 
-- Reset or destroy a list only after its last submission's timeline point. In validation
-  builds, doing it earlier is a **programmer error**: `resetting a command list the GPU may
-  still be executing: wait for its timeline point (value 3) first; the queue has reached 2`.
+- Reset or destroy a list only after its last submission's timeline point is reached. In
+  validation builds, calling `resetCommandList` or `destroyCommandList` earlier reports a
+  **programmer error** (for example: `resetting a command list the GPU may still be executing:
+  wait for its timeline point (value 3) first; the queue has reached 2`).
+- Calling `resetCommandList`, `destroyCommandList`, or `cmdBegin` on an already-destroyed
+  command list reports a **programmer error** in validation builds.
 - A recorded list is submitted **once**; there is no resubmission in this version
   ([P63](../design-notes/decisions.md#p63)).
-- Record on the [device thread](../concepts/threads.md), the one that called `createDevice`;
-  RI objects are not thread-safe ([P56](../design-notes/decisions.md#p56),
-  [P106](../design-notes/decisions.md#p106)). A recording call from another thread is a
-  **programmer error** in validation builds.
-- `cmdBegin` also clears the list's state (heap, pipeline): set them again in each recording.
-- `destroyCommandList` resets the struct.
+- Create, record, reset, and destroy command lists on the [device thread](../concepts/threads.md)
+  (the thread that called `createDevice`), because RI objects are not thread-safe
+  ([P56](../design-notes/decisions.md#p56), [P106](../design-notes/decisions.md#p106)).
+  Calling any of these functions from another thread reports a **programmer error** in
+  validation builds.
+- `cmdBegin` clears the list's bound state (descriptor heap, pipeline, and root data), so
+  set them again in each recording.
 
 ## Related decisions
 

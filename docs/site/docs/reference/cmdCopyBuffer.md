@@ -6,18 +6,22 @@ symbols: [RI::cmdCopyBuffer]
 
 ## What it does
 
-`RI::cmdCopyBuffer(cmd, src, srcOffset, dst, dstOffset, size)` records a copy of `size` bytes
-from `src` (starting at `srcOffset`) to `dst` (starting at `dstOffset`), done by the GPU when
-the list runs ([P47](../design-notes/decisions.md#p47)).
+`RI::cmdCopyBuffer(cmd, src, srcOffset, dst, dstOffset, size)` records a command on `cmd` to
+copy `size` bytes from `src` (starting at byte offset `srcOffset`) to `dst` (starting at
+byte offset `dstOffset`). The GPU performs the copy when the command list runs
+([P47](../design-notes/decisions.md#p47)).
 
-Copies are how data moves between [memory kinds](../concepts/memory.md):
+Copies move data between [memory kinds](../concepts/memory.md):
 
-- **upload**: write into a buffer in `eUpload` memory from the CPU, then copy it to a buffer in
-  `eGPU` memory;
-- **readback**: copy from `eGPU` memory to a buffer in `eReadback` memory, wait for the
-  [timeline point](../concepts/timeline.md), then read it on the CPU.
+- **Upload**: write into a buffer in `MemoryKind::eUpload` memory from the CPU (through
+  `buffer.mapped`), record `cmdCopyBuffer` to copy the data into a buffer in
+  `MemoryKind::eGPU` memory, and submit the command list.
+- **Readback**: record `cmdCopyBuffer` to copy from `MemoryKind::eGPU` memory into a buffer
+  in `MemoryKind::eReadback` memory, submit the command list, wait for its
+  [timeline point](../concepts/timeline.md) to complete, and then read the data on the CPU.
 
-The source needs the usage `eCopySrc`, the destination `eCopyDst`.
+The source buffer must be created with `BufferUsage::eCopySrc`, and the destination buffer
+with `BufferUsage::eCopyDst`.
 
 ## Signature
 
@@ -29,9 +33,9 @@ The source needs the usage `eCopySrc`, the destination `eCopyDst`.
 --8<-- "snippets/ri/compute.cpp:copy-in"
 ```
 
-A copy is a write like any other: put a [barrier](cmdBarrier.md) between it and a later
-command that reads the destination, and between an earlier command that writes the source and
-the copy.
+For synchronization, `cmdCopyBuffer` counts as `Stage::eCopy`: put a
+[barrier](cmdBarrier.md) between an earlier command that writes `src` and the copy, and
+between the copy and a later command that reads or writes `dst`.
 
 ```cpp
 --8<-- "snippets/ri/compute.cpp:record"
@@ -55,8 +59,8 @@ the copy.
     --8<-- "snippets/vulkan/compute.cpp:copy-out"
     ```
 
-    What to watch for: one call can copy several regions (`VkBufferCopy` array); the source
-    comes first.
+    What to watch for: `vkCmdCopyBuffer` takes the source buffer before the destination buffer,
+    and accepts an array of `VkBufferCopy` regions so one call can copy several ranges.
 
 === "D3D12"
 
@@ -68,15 +72,19 @@ the copy.
     --8<-- "snippets/d3d12/compute.cpp:copy-out"
     ```
 
-    What to watch for: `CopyBufferRegion` takes the **destination first**.
+    What to watch for: `ID3D12GraphicsCommandList::CopyBufferRegion` takes the **destination
+    buffer and offset first**, before the source.
 
 ## Rules and errors
 
-- Both ranges must lie inside their buffers, and must not overlap if `src` and `dst` are the
-  same buffer; the native validation layers report violations.
-- In validation builds, a destroyed buffer is a **programmer error**.
-- Copies between textures and buffers come with textures, together with a query of the exact
-  staging layout ([P47](../design-notes/decisions.md#p47)).
+- Both byte ranges (`srcOffset + size` in `src`, `dstOffset + size` in `dst`) must lie inside
+  their buffers, and must not overlap if `src` and `dst` are the same buffer. The native
+  validation layers report violations.
+- In validation builds, passing a destroyed, uninitialized, or foreign-device buffer is a
+  **programmer error** (`ErrorCategory::eProgrammerError`).
+- For copies between buffers and textures (and the staging-layout query), see
+  [`cmdCopyBufferToTexture`, `cmdCopyTextureToBuffer`, and `copyLayout`](copies.md)
+  ([P47](../design-notes/decisions.md#p47)).
 
 ## Related decisions
 

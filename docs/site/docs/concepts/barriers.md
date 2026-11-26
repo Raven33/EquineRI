@@ -3,13 +3,15 @@
 ## Why the GPU needs them
 
 The GPU does not run a command list one command at a time. It overlaps commands whenever it
-can, and it keeps writes in caches that other parts of the GPU may not see. So when one
-command **writes** memory and a later one **reads** it, you must say so, or the reader may see
-old data. That statement is a **barrier**.
+can, and it keeps writes in caches that other parts of the GPU may not see. When one command
+**writes** memory and a later command **reads** or **writes** the same memory, you must tell
+the GPU to wait for the write to finish and make it visible, or the later command may see stale
+data. That synchronization command is a **barrier**.
 
 In RI, barriers are **explicit**: you write them ([P36](../design-notes/decisions.md#p36)).
-RI does not track which buffers a command uses: with bindless, a dispatch does not reveal
-which buffers its shader reads, so RI cannot know for certain, and it does not guess.
+RI does not track which buffers or textures a command uses: with bindless access, a dispatch or
+draw call does not reveal which resources its shader reads or writes, so RI cannot know for
+certain, and it does not guess.
 
 ## Coarse barriers: stage to stage
 
@@ -26,26 +28,27 @@ in commands recorded later.
 
 | Stage | Covers |
 |---|---|
-| `Stage::eCopy` | copy commands (`cmdCopyBuffer`) and clears (`cmdClearTexture`, `cmdClearBuffer`) |
+| `Stage::eCopy` | copy commands (`cmdCopyBuffer`, `cmdCopyTexture`, `cmdCopyBufferToTexture`, `cmdCopyTextureToBuffer`), small writes (`cmdWriteSmallData`), and clears (`cmdClearTexture`, `cmdClearBuffer`) |
 | `Stage::eCompute` | compute shaders (`cmdDispatch`) |
 | `Stage::eIndirect` | reading indirect arguments ([`cmdExecuteIndirect`](../reference/indirect.md)) |
-| `Stage::eVertex` | vertex shaders (`cmdDraw`), including the buffers they pull vertices from |
+| `Stage::eVertex` | every shader stage before rasterization (vertex, hull, domain, geometry, task, and mesh shaders), including the buffers they pull vertices from |
 | `Stage::ePixel` | pixel shaders |
-| `Stage::eRenderTarget` | color attachment reads and writes in a rendering section |
-| `Stage::eDepthStencil` | depth and stencil tests and writes in a rendering section |
+| `Stage::eRenderTarget` | color attachment reads and writes in a rendering section, and color resolves |
+| `Stage::eDepthStencil` | depth and stencil tests and writes in a rendering section, and depth/stencil resolves |
+| `Stage::eAccelerationStructure` | acceleration structure builds, updates, and compactions (requires `DeviceLimits::rayTracing`) |
 | `Stage::eAll` | every stage |
 
 Stages combine with `|`.
 
-A barrier is needed **between a write and a later access** of the same memory:
+A barrier is needed **between a write and a later access** (read or write) of the same memory:
 
-- copy, then a shader reads the copied data: `cmdBarrier(cmd, eCopy, eCompute)`;
-- a shader writes, then a copy reads: `cmdBarrier(cmd, eCompute, eCopy)`;
-- a shader writes, then another dispatch reads: `cmdBarrier(cmd, eCompute, eCompute)`;
+- copy, then a shader reads the copied data: `cmdBarrier(cmd, Stage::eCopy, Stage::eCompute)`;
+- a shader writes, then a copy reads: `cmdBarrier(cmd, Stage::eCompute, Stage::eCopy)`;
+- a shader writes, then another dispatch reads: `cmdBarrier(cmd, Stage::eCompute, Stage::eCompute)`;
 - a rendering section writes a texture, then shaders sample it:
-  `cmdBarrier(cmd, eRenderTarget | eDepthStencil, ePixel | eCompute)`;
+  `cmdBarrier(cmd, Stage::eRenderTarget | Stage::eDepthStencil, Stage::ePixel | Stage::eCompute)`;
 - a compute shader writes a buffer, then a draw pulls vertices from it:
-  `cmdBarrier(cmd, eCompute, eVertex)`.
+  `cmdBarrier(cmd, Stage::eCompute, Stage::eVertex)`.
 
 The `before` side covers everything recorded earlier, **including earlier submissions**: a
 command list that reads what a previous submission wrote starts with a barrier too.
@@ -68,18 +71,18 @@ available through native code.
 Rendering sections are RI's own operations. Around them RI switches textures between layouts,
 and its switch back to rest at `cmdEndRendering` already makes the section's attachment writes
 visible on backends that switch. Write the barrier after a section anyway: on Vulkan with
-unified layouts there is no switch, and the barrier is what orders the next reads. On D3D12,
-global barriers cannot name attachment accesses, so `eRenderTarget` and `eDepthStencil` add
-nothing there, and a barrier whose `before` or `after` holds only attachment stages records
-nothing.
+unified layouts (or `eGeneral` mode) there is no switch, and the barrier is what orders the
+next reads. On D3D12, global barriers cannot name attachment accesses, so `Stage::eRenderTarget`
+and `Stage::eDepthStencil` add nothing there, and a barrier whose `before` or `after` holds only
+attachment stages records nothing.
 
 ## The CPU side: nothing to do
 
 On D3D12, once a submission's fence value is reached, the CPU sees its writes in mapped
 memory. Vulkan needs one more barrier, from all GPU writes to the **host** stage, before the
-CPU can read them. RI's [`cmdEnd`](../reference/cmdBegin.md) adds it on Vulkan, so on both
-backends: **after the timeline point, mapped memory holds the GPU's results**. You never write
-a barrier to the CPU.
+CPU can read them. RI's [`cmdEnd`](../reference/cmdBegin.md) adds this barrier on Vulkan, so on
+both backends: **once the submission's `TimelinePoint` is reached, mapped memory holds the GPU's
+results**. You never write a barrier to the CPU.
 
 ## The same in native code
 
@@ -105,15 +108,16 @@ a barrier to the CPU.
     |---|---|
     | `eCopy` | `VK_PIPELINE_STAGE_2_ALL_TRANSFER_BIT` |
     | `eCompute` | `VK_PIPELINE_STAGE_2_COMPUTE_SHADER_BIT` |
-    | `eIndirect` | `VK_PIPELINE_STAGE_2_DRAW_INDIRECT_BIT` |
-    | `eVertex` | `VK_PIPELINE_STAGE_2_VERTEX_SHADER_BIT` |
+    | `eIndirect` | `VK_PIPELINE_STAGE_2_DRAW_INDIRECT_BIT` (plus `VK_PIPELINE_STAGE_2_COMMAND_PREPROCESS_BIT_EXT` when `DeviceLimits::generatedCommands` is supported) |
+    | `eVertex` | `VK_PIPELINE_STAGE_2_PRE_RASTERIZATION_SHADERS_BIT` |
     | `ePixel` | `VK_PIPELINE_STAGE_2_FRAGMENT_SHADER_BIT` |
     | `eRenderTarget` | `VK_PIPELINE_STAGE_2_COLOR_ATTACHMENT_OUTPUT_BIT` |
-    | `eDepthStencil` | `VK_PIPELINE_STAGE_2_EARLY_FRAGMENT_TESTS_BIT \| LATE_FRAGMENT_TESTS_BIT` |
+    | `eDepthStencil` | `VK_PIPELINE_STAGE_2_EARLY_FRAGMENT_TESTS_BIT \| VK_PIPELINE_STAGE_2_LATE_FRAGMENT_TESTS_BIT` |
+    | `eAccelerationStructure` | `VK_PIPELINE_STAGE_2_ACCELERATION_STRUCTURE_BUILD_BIT_KHR` |
     | `eAll` | `VK_PIPELINE_STAGE_2_ALL_COMMANDS_BIT` |
 
-    RI uses `MEMORY_WRITE` as the source access and `MEMORY_READ | MEMORY_WRITE` as the
-    destination access.
+    RI uses `VK_ACCESS_2_MEMORY_WRITE_BIT` as the source access and
+    `VK_ACCESS_2_MEMORY_READ_BIT | VK_ACCESS_2_MEMORY_WRITE_BIT` as the destination access.
 
 === "D3D12"
 
@@ -130,11 +134,12 @@ a barrier to the CPU.
     | RI stage | D3D12 sync | Accesses |
     |---|---|---|
     | `eCopy` | `SYNC_COPY \| SYNC_CLEAR_UNORDERED_ACCESS_VIEW` | `COPY_SOURCE \| COPY_DEST \| UNORDERED_ACCESS` |
-    | `eCompute` | `SYNC_COMPUTE_SHADING` | `UNORDERED_ACCESS \| SHADER_RESOURCE \| CONSTANT_BUFFER` |
+    | `eCompute` | `SYNC_COMPUTE_SHADING` | `UNORDERED_ACCESS \| SHADER_RESOURCE \| CONSTANT_BUFFER` (plus `RAYTRACING_ACCELERATION_STRUCTURE_READ` when `DeviceLimits::rayTracing` is supported) |
     | `eIndirect` | `SYNC_EXECUTE_INDIRECT` | `INDIRECT_ARGUMENT` |
-    | `eVertex` | `SYNC_VERTEX_SHADING` | `UNORDERED_ACCESS \| SHADER_RESOURCE \| CONSTANT_BUFFER` |
-    | `ePixel` | `SYNC_PIXEL_SHADING` | `UNORDERED_ACCESS \| SHADER_RESOURCE \| CONSTANT_BUFFER` |
+    | `eVertex` | `SYNC_VERTEX_SHADING` | `UNORDERED_ACCESS \| SHADER_RESOURCE \| CONSTANT_BUFFER` (plus `RAYTRACING_ACCELERATION_STRUCTURE_READ` when `DeviceLimits::rayTracing` is supported) |
+    | `ePixel` | `SYNC_PIXEL_SHADING` | `UNORDERED_ACCESS \| SHADER_RESOURCE \| CONSTANT_BUFFER` (plus `RAYTRACING_ACCELERATION_STRUCTURE_READ` when `DeviceLimits::rayTracing` is supported) |
     | `eRenderTarget`, `eDepthStencil` | none: covered by RI's switch at `cmdEndRendering` | none |
+    | `eAccelerationStructure` | `SYNC_BUILD_RAYTRACING_ACCELERATION_STRUCTURE` | `RAYTRACING_ACCELERATION_STRUCTURE_READ \| RAYTRACING_ACCELERATION_STRUCTURE_WRITE` |
     | `eAll` | `SYNC_ALL` | every access above |
 
     What to watch for: enhanced barriers need the Agility SDK and a recent driver; the older

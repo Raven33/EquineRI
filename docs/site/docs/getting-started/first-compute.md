@@ -2,19 +2,19 @@
 
 This page walks through the sample `samples/compute_readback`, step by step. It uploads 4096
 numbers to the GPU, runs a compute shader that computes `out[i] = in[i] * 3 + 0.25`, and
-reads the result back on the CPU. It uses every part of RI that exists today: memory,
-buffers, descriptor heaps, a compute pipeline, a command list, barriers and submission.
+reads the result back on the CPU. The sample covers the core RI workflow: memory, buffers,
+descriptor heaps, a compute pipeline, a command list, barriers, and submission.
 
 The same source runs on Vulkan and on D3D12: the build compiles it once per backend
 ([P83](../design-notes/decisions.md#p83)). It has been checked on an RTX 3080 on both
 backends (Windows) and on an AMD Radeon 680M with Vulkan (Linux, RADV).
 
-The code below comes from `docs/site/snippets/ri/compute.cpp`, which follows the sample
-line for line and is compiled with the documentation snippets.
+The code below comes from `docs/site/snippets/ri/compute.cpp`, which follows the same flow
+as the sample and is compiled with the documentation snippets.
 
 ## Build and run it
 
-The sample is built by every preset that builds samples (all of them):
+Every CMake preset builds the sample:
 
 === "Linux"
 
@@ -50,8 +50,8 @@ out[0..3] = 0.25 3.25 6.25 9.25; 0 of 4096 values wrong
 
 ## The shader
 
-The shader is HLSL. Building the sample compiles it twice with the pinned DXC: to SPIR-V for
-Vulkan and to DXIL for D3D12 (see [Compiling shaders](../concepts/shaders.md)).
+The shader is HLSL. Building the sample compiles it twice with the pinned DXC compiler: to
+SPIR-V for Vulkan and to DXIL for D3D12 (see [Compiling shaders](../concepts/shaders.md)).
 
 ```hlsl
 --8<-- "snippets/hlsl/doc_compute.hlsl:root-data"
@@ -65,10 +65,13 @@ the three buffers, the scale, and the element count.
 --8<-- "snippets/hlsl/doc_compute.hlsl:main"
 ```
 
-The shader does not declare its buffers. It fetches them from the **descriptor heap** by
-slot number: that is bindless ([Descriptor heaps](../concepts/descriptors.md)).
+The shader does not declare fixed resource bindings for its buffers. Instead, it fetches each
+buffer from `ResourceDescriptorHeap` by the slot index passed in root data, which is
+bindless access ([Descriptor heaps](../concepts/descriptors.md)).
 
 ## Step 1: a device
+
+First, choose a GPU from `RI::listGpus` and create an `RI::Device` on it:
 
 ```cpp
 --8<-- "snippets/ri/device.cpp:create-device"
@@ -87,13 +90,14 @@ choose ([Memory](../concepts/memory.md)). First ask how much room a buffer needs
 ```
 
 Then allocate three blocks of different **kinds**: GPU memory for the data the shader works
-on, upload memory the CPU writes, readback memory the CPU reads.
+on, upload memory that the CPU writes, and readback memory that the CPU reads.
 
 ```cpp
 --8<-- "snippets/ri/compute.cpp:allocate-memory"
 ```
 
-And place five buffers in them. Each usage flag says what the buffer will be used for:
+Then place five buffers in those blocks. Each `RI::BufferUsage` flag declares how the buffer
+will be used:
 
 ```cpp
 --8<-- "snippets/ri/compute.cpp:create-buffers"
@@ -101,8 +105,9 @@ And place five buffers in them. Each usage flag says what the buffer will be use
 
 ## Step 3: write the input
 
-Upload and readback memory stay **mapped** for their whole life: `buffer.mapped` is a CPU
-pointer you write through directly.
+Buffers placed in upload or readback memory stay **mapped** for their entire lifetime, so
+you can access them directly through `buffer.mapped` without a separate map call. Here, the
+CPU writes the input array and the shader parameter into upload memory:
 
 ```cpp
 --8<-- "snippets/ri/compute.cpp:write-mapped"
@@ -113,8 +118,8 @@ values into the `input` buffer on the GPU first.
 
 ## Step 4: descriptors
 
-A **descriptor** tells the GPU where a buffer is and how the shader sees it. You write them
-into a **descriptor heap**, at slots you choose:
+Descriptors tell the GPU where buffers live and how the shader accesses them. You write
+descriptors into a **descriptor heap** at slots you choose:
 
 ```cpp
 --8<-- "snippets/ri/compute.cpp:create-heap"
@@ -130,8 +135,8 @@ into a **descriptor heap**, at slots you choose:
 
 ## Step 5: the pipeline
 
-A **pipeline** is the compiled shader, ready to run. RI reads from the shader how big its root
-data is; you give it only the bytecode.
+A **pipeline** is the compiled shader, ready to run. RI reads the root data size directly
+from the shader bytecode, so you only pass the bytecode:
 
 ```cpp
 --8<-- "snippets/ri/compute.cpp:load-shader"
@@ -150,7 +155,8 @@ yet; it only writes the commands down.
 --8<-- "snippets/ri/compute.cpp:create-command-list"
 ```
 
-The C++ copy of the root data, with the same members in the same order as the shader:
+Declare a matching C++ struct for the root data, with the same members in the same order
+as the HLSL `Root` struct:
 
 ```cpp
 --8<-- "snippets/ri/compute.cpp:root-struct"
@@ -167,8 +173,9 @@ Line by line:
 3. `cmdBarrier(eCopy, eCompute)`: the GPU runs commands in parallel unless told otherwise.
    This **barrier** makes the shader wait until the copy has finished writing
    ([Barriers](../concepts/barriers.md)).
-4. `cmdSetHeap`, `cmdSetPipeline`, `cmdSetRootData`: what the dispatch will use. The heap
-   must be set **before** the pipeline.
+4. `cmdSetHeap`, `cmdSetPipeline`, `cmdSetRootData`: bind the descriptor heap, the compute
+   pipeline, and the root data that the dispatch will use. You must call `cmdSetHeap`
+   **before** `cmdSetPipeline`.
 5. `cmdDispatch` runs the shader: 64 groups of 64 threads, one thread per number.
 6. A second barrier makes the copy wait for the shader's writes, then the result is copied to
    readback memory.

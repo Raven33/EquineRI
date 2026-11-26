@@ -12,8 +12,8 @@ and a `RI::SamplerDesc`. There is no sampler object to create or destroy: you wr
 description where shaders read it.
 
 A `DescriptorHeap` holds two heaps with separate slot numbers: `writeDescriptors` fills the
-resource heap (`ResourceDescriptorHeap[i]` in HLSL), `writeSamplers` the sampler heap
-(`SamplerDescriptorHeap[i]`). Create the heap with `samplerCount` slots.
+resource heap (`ResourceDescriptorHeap[i]` in HLSL), and `writeSamplers` fills the sampler
+heap (`SamplerDescriptorHeap[i]`). Create the heap with `samplerCount` slots.
 
 `SamplerDesc`:
 
@@ -22,10 +22,10 @@ resource heap (`ResourceDescriptorHeap[i]` in HLSL), `writeSamplers` the sampler
 | `minFilter`, `magFilter`, `mipFilter` | `eNearest` or `eLinear` | `eLinear` |
 | `addressU`, `addressV`, `addressW` | `eRepeat`, `eMirror`, `eClamp` (to the edge), `eBorder` | `eRepeat` |
 | `mipLodBias`, `minLod`, `maxLod` | level-of-detail bias and clamp | `0`, `0`, `1000` (all mips) |
-| `maxAnisotropy` | `1` (off) to `16`; anisotropic filtering is linear, mips included | `1` |
-| `compare` | a comparison sampler (`SamplerComparisonState`, shadow maps) | none |
-| `border` | `eTransparentBlack`, `eOpaqueBlack`, `eOpaqueWhite`, for `eBorder` | `eTransparentBlack` |
-| `reduction` | `eAverage`, or `eMin` / `eMax` of the filtered texels (`device.limits.samplerMinMax`) | `eAverage` |
+| `maxAnisotropy` | `1` (off) to `16`; when above `1`, min, mag, and mip filtering are forced to linear | `1` |
+| `compare` | comparison function for shadow-map sampling (`SamplerComparisonState`) | none |
+| `border` | `eTransparentBlack`, `eOpaqueBlack`, `eOpaqueWhite`, used when an address mode is `eBorder` | `eTransparentBlack` |
+| `reduction` | how filtered texels combine: `eAverage`, or `eMin` / `eMax` when `device.limits.samplerMinMax` is true | `eAverage` |
 
 ## Signature
 
@@ -54,23 +54,29 @@ float4 color = albedo.Sample(linearRepeat, uv);
 
 ## How RI does it
 
-- **Vulkan**: a `VkSampler` per distinct description, made on first use and kept in a small
-  per-device cache until the device is destroyed (writing the same description again reuses
-  it); the descriptor goes into the heap's sampler set (set 1). Min/max reduction is
-  `VkSamplerReductionModeCreateInfo` (`samplerFilterMinmax`).
-- **D3D12**: `CreateSampler` straight into the shader-visible sampler heap; the filter is
-  encoded with the reduction type (comparison, minimum, maximum). Min/max needs tiled
-  resources tier 2.
+- **Vulkan**: RI creates one `VkSampler` per distinct `SamplerDesc` on first use and caches it
+  on the device until the device is destroyed, so writing the same description again reuses
+  the existing `VkSampler`. `writeSamplers` updates the descriptor in the heap's sampler
+  descriptor set (set 1, binding 0). When `reduction` is `eMin` or `eMax`, RI chains
+  `VkSamplerReductionModeCreateInfo` (requires `samplerFilterMinmax`).
+- **D3D12**: RI calls `CreateSampler` to write each descriptor directly into the
+  shader-visible sampler heap. The D3D12 filter encodes both the filtering mode and the
+  reduction type (comparison, minimum, or maximum). Min/max reduction requires D3D12 tiled
+  resources tier 2 (`device.limits.samplerMinMax`).
 
 ## Rules and errors
 
-- Slots are within the heap's `samplerCount` (**programmer error** in validation builds).
-- `maxAnisotropy` from 1 to 16, `minLod` at most `maxLod`, no `compare` together with a min or
-  max reduction, and `eMin` / `eMax` only with `device.limits.samplerMinMax` (**programmer
-  error** in validation builds).
-- Vulkan drivers cap the number of distinct samplers (`maxSamplerAllocationCount`, often
-  4000): reaching it is **unsupported**.
-- Never overwrite a slot that GPU work in flight may read ([P59](../design-notes/decisions.md#p59)).
+- Every `slot` must be less than the heap's `samplerCount` (**programmer error** in
+  validation builds).
+- In validation builds, RI also reports a **programmer error** if `maxAnisotropy` is outside
+  `1` to `16`, if `minLod` is greater than `maxLod`, if `compare` is set together with
+  `Reduction::eMin` or `Reduction::eMax`, or if `Reduction::eMin` or `Reduction::eMax` is
+  used when `device.limits.samplerMinMax` is false.
+- Vulkan drivers cap the number of distinct `VkSampler` objects per device
+  (`maxSamplerAllocationCount`, often 4000); creating a new distinct sampler once that limit
+  is reached reports an **unsupported** error.
+- Never overwrite a slot that GPU work in flight may read; wait for its
+  [timeline point](../concepts/timeline.md) first ([P59](../design-notes/decisions.md#p59)).
 
 ## Related decisions
 

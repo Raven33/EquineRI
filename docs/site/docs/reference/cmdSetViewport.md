@@ -6,28 +6,36 @@ symbols: [RI::cmdSetViewport, RI::cmdSetScissor, RI::cmdSetStencilReference, RI:
 
 ## What it does
 
-Inside a [rendering section](../concepts/rendering.md), these change where draws land
-([P103](../design-notes/decisions.md#p103)):
+Inside a [rendering section](../concepts/rendering.md), these commands override the section's
+viewport, scissor rectangle ([P103](../design-notes/decisions.md#p103)), and stencil
+reference value ([P104](../design-notes/decisions.md#p104)):
 
 - `RI::cmdSetViewport(cmd, viewport)` sets the **viewport**: the rectangle of the render
-  target that clip space maps to (`x`, `y`, `width`, `height` in pixels from the top-left
-  corner), and the depth range it maps to (`minDepth`, `maxDepth`, 0 to 1 by default). A
-  full-screen triangle drawn with a viewport over the left half fills the left half.
-- `RI::cmdSetScissor(cmd, rect)` sets the **scissor**: pixels outside this rectangle are not
-  written. It cuts; it does not stretch.
-- `RI::cmdSetStencilReference(cmd, value)` sets the **stencil reference**, the value the
-  stencil test compares with and `StencilOp::eReplace` writes
-  ([P104](../design-notes/decisions.md#p104)). Each graphics pipeline brings its own
-  (`stencil.reference`); once you call this, your value holds across pipeline switches until
-  the section ends. Use it to tag objects (a material ID, an outline) with one pipeline.
+  target that clip space maps to (`x`, `y`, `width`, and `height` in pixels from the
+  top-left corner), and the depth range it maps to (`minDepth` and `maxDepth`, `0.0f` to
+  `1.0f` by default). For example, a full-screen triangle drawn with a viewport covering the
+  left half of the target fills only the left half.
+- `RI::cmdSetScissor(cmd, scissor)` sets the **scissor** rectangle: pixels outside this
+  rectangle are discarded and not written. Unlike the viewport, the scissor clips the output
+  without scaling or stretching it.
+- `RI::cmdSetStencilReference(cmd, reference)` sets the **stencil reference**, the value the
+  stencil test compares against and `StencilOp::eReplace` writes
+  ([P104](../design-notes/decisions.md#p104)). Each graphics pipeline has its own default
+  (`stencil.reference`), which `cmdSetPipeline` applies; once you call
+  `cmdSetStencilReference`, your `reference` stays active across pipeline switches until the
+  next `cmdSetStencilReference` call or the end of the rendering section. This lets you tag
+  different objects (such as a material ID or an outline) without creating separate
+  pipelines.
 
-Each stays until the next call or the end of the section. Every
-[`cmdBeginRendering`](cmdBeginRendering.md) sets them back to cover the attachments, so code
-that never calls them draws to the whole target. Uses: split-screen, the tiles of a shadow
-atlas, UI panels clipped to their rectangle.
+Each setting remains in effect until the next call or the end of the section. Every
+[`cmdBeginRendering`](cmdBeginRendering.md) resets the viewport and scissor to cover the
+attachments (or the `RenderingSize` in a section without attachments) and clears any stencil
+reference override so pipelines use their own `stencil.reference` again. Common uses include
+split-screen rendering, writing tiles of a shadow atlas, and clipping UI panels to their
+rectangle.
 
-Coordinates are the same on both backends: y goes down from the top-left corner of the
-target, while clip space keeps y pointing up
+Coordinates are the same on both backends: `y` goes down from the top-left corner of the
+target, while clip space keeps `y` pointing up
 ([clip space](../concepts/rendering.md#clip-space-points-up-on-both-backends)).
 
 ## Signature
@@ -68,9 +76,10 @@ target, while clip space keeps y pointing up
     vkCmdSetStencilReference(commandBuffer, VK_STENCIL_FACE_FRONT_AND_BACK, 3);
     ```
 
-    What to watch for: viewport, scissor and stencil reference are dynamic state of the
-    pipelines RI creates (RI sets the pipeline's reference when you set the pipeline);
-    a negative height starts the viewport at its bottom edge.
+    What to watch for: viewport, scissor, and stencil reference are dynamic state in the
+    pipelines RI creates, and RI applies the pipeline's `stencil.reference` when you call
+    `cmdSetPipeline` (unless overridden in the current section). Passing a negative height
+    flips the viewport vertically so `y` starts at its bottom edge.
 
 === "D3D12"
 
@@ -82,16 +91,20 @@ target, while clip space keeps y pointing up
     list->OMSetStencilRef(3);
     ```
 
-    What to watch for: the scissor is given by its edges, not its size, and D3D12 always
-    applies it: without one, nothing is drawn.
+    What to watch for: `D3D12_RECT` specifies the scissor by its edges (`left`, `top`,
+    `right`, `bottom`) rather than its size, and D3D12 always applies a scissor test—if you
+    do not set a scissor rectangle, nothing is drawn.
 
 ## Rules and errors
 
-- Inside a rendering section only (**programmer error** in validation builds).
-- The viewport's `width` and `height` are above 0, and its depth range lies in 0..1; the
-  scissor's `x` and `y` are 0 or more (**programmer error** in validation builds).
-- A [native section](../native/sections.md) inside a rendering section may change them; RI
-  sets the last values you gave back at `endNative`.
+- All three commands must be called inside an open rendering section (**programmer error** in
+  validation builds).
+- The viewport's `width` and `height` must be greater than `0`, and `minDepth` and
+  `maxDepth` must lie between `0` and `1` inclusive; the scissor's `x` and `y` must be `0`
+  or greater (**programmer error** in validation builds).
+- A [native section](../native/sections.md) inside a rendering section may change the
+  viewport, scissor, or stencil reference; `endNative` restores RI's active values for the
+  section.
 
 ## Related decisions
 

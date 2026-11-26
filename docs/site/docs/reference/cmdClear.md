@@ -6,15 +6,15 @@ symbols: [RI::cmdClearTexture, RI::cmdClearBuffer]
 
 ## What it does
 
-Clears outside rendering sections ([P65](../design-notes/decisions.md#p65)):
+Record texture and buffer clears outside rendering sections ([P65](../design-notes/decisions.md#p65)):
 
-- `RI::cmdClearTexture(cmd, view, value)` sets every texel of `view` to `value`: `value.color`
-  for color textures (whole numbers for integer formats), `value.depth` and `value.stencil` for
-  depth textures;
-- `RI::cmdClearBuffer(cmd, buffer, value, offset, size)` sets every 32-bit word of a range of
-  the buffer to `value` (a bit pattern: `0x3f800000` is `1.0f`). Without `offset` and `size`,
-  the whole buffer; `size = kWholeSize` clears from `offset` to the end
-  ([P107](../design-notes/decisions.md#p107)).
+- `RI::cmdClearTexture(cmd, view, value)` sets every texel of `view` to `value`: it uses
+  `value.color` for color textures (pass whole numbers for integer formats) and `value.depth`
+  and `value.stencil` for depth-stencil textures.
+- `RI::cmdClearBuffer(cmd, buffer, value, offset, size)` sets every 32-bit word in a buffer
+  range to `value`, interpreted as a raw bit pattern (for example, `0x3f800000` is `1.0f`).
+  Omitting `offset` and `size` clears the whole buffer, and `size = kWholeSize` clears from
+  `offset` to the end ([P107](../design-notes/decisions.md#p107)).
 
 To clear an attachment at the start of a rendering section, use its load operation
 (`LoadOp::eClear`) instead: it is free or nearly so.
@@ -60,35 +60,40 @@ For barriers, **clears count as copies**: follow a clear with
     ```
 
     What to watch for: render targets and depth textures are cleared with
-    `ClearRenderTargetView` / `ClearDepthStencilView`, in their attachment layout. Other
-    textures and buffers need an unordered-access view in **both** a shader-visible heap and a
-    CPU-only heap (`ClearUnorderedAccessViewFloat` / `Uint`), and the resource must allow
-    unordered access.
+    `ClearRenderTargetView` or `ClearDepthStencilView` in their attachment layout. Other
+    textures and buffers are cleared with `ClearUnorderedAccessViewFloat` or
+    `ClearUnorderedAccessViewUint`, which require an unordered-access view in **both** a
+    shader-visible heap and a CPU-only heap, and the resource must allow unordered access.
 
 ## How RI does it
 
-- **Vulkan**: the native clear commands, in place for textures resting in `GENERAL`, otherwise
-  inside a switch to `TRANSFER_DST_OPTIMAL` and back ([P68](../design-notes/decisions.md#p68));
-  `vkCmdFillBuffer` with the range for buffers.
+- **Vulkan**: RI calls `vkCmdClearColorImage` or `vkCmdClearDepthStencilImage` in place for
+  textures resting in `GENERAL`; otherwise it switches the texture to `TRANSFER_DST_OPTIMAL` and
+  back ([P68](../design-notes/decisions.md#p68)). For buffers, it calls `vkCmdFillBuffer` with
+  the requested range.
 - **D3D12**: render targets and depth textures are cleared inside a switch to their attachment
   layout. Storage textures and buffers use an unordered-access clear with descriptors in **RI's
   own small heap**: RI sets that heap for the clear, then sets your heaps (and root signatures)
   again, so your next commands see your heap and no slot of yours is used. Buffers are cleared
-  through typed `R32_UINT` views, which may start at any multiple of 4 (a raw view needs 16); a
-  range larger than one view (512 MiB, `kMaxBufferViewElements` words) is cleared in pieces.
+  through typed `R32_UINT` views, which may start at any multiple of 4 (whereas a raw view
+  requires 16-byte alignment); a range larger than one view (512 MiB, `kMaxBufferViewElements`
+  words) is cleared in pieces.
 
 ## Rules and errors
 
-- `cmdClearTexture`: the texture needs `eRenderTarget`, `eDepthStencil` or `eStorage` usage. On
-  D3D12, another texture is a **programmer error**; on Vulkan, the validation layer reports it.
-- `cmdClearBuffer`: the buffer needs `BufferUsage::eCopyDst` (**programmer error**). On D3D12 it
-  must also be in `eGPU` or `eGPUUpload` memory (`eUpload` and `eReadback` heaps forbid the
-  unordered access the clear uses): **programmer error** otherwise.
-- `cmdClearBuffer`'s `offset` and `size` are multiples of 4, the range is not empty and fits in
-  the buffer (validation builds, **programmer error**).
-- Not inside a rendering section (**programmer error**).
-- A texture over memory another resource used must be [discarded](cmdDiscard.md) before it is
-  cleared (validation builds report it).
+- `cmdClearTexture` requires `TextureUsage::eRenderTarget`, `eDepthStencil`, or `eStorage`. On
+  D3D12, clearing a texture without one of these usages is a **programmer error**; on Vulkan,
+  the validation layer reports it.
+- `cmdClearBuffer` requires `BufferUsage::eCopyDst` (**programmer error**). On D3D12, the
+  buffer must also be in `MemoryKind::eGPU` or `eGPUUpload` memory because `eUpload` and
+  `eReadback` heaps forbid unordered access; violating this is a **programmer error**.
+- `cmdClearBuffer` requires `offset` and `size` to be multiples of 4, with a non-empty range
+  that fits in the buffer (checked in validation builds, **programmer error**).
+- Neither command may be called inside a rendering section (**programmer error**, checked in
+  validation builds on Vulkan and in all builds on D3D12).
+- A texture placed over memory that another resource previously used must be
+  [discarded](cmdDiscard.md) before it is cleared (reported as a **programmer error** in
+  validation builds).
 - On D3D12, a storage-texture or buffer clear switches descriptor heaps twice, which may cost
   a short stall on some GPUs.
 

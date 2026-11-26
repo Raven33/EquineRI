@@ -6,29 +6,32 @@ symbols: [RI::cmdBarrier, RI::Stage]
 
 ## What it does
 
-`RI::cmdBarrier(cmd, before, after)` makes **every write** of the `before` stages, in commands
-recorded earlier, finished and visible to **every access** of the `after` stages, in commands
-recorded later ([P36](../design-notes/decisions.md#p36), [P94](../design-notes/decisions.md#p94)).
+`RI::cmdBarrier(cmd, before, after)` ensures that **every write** made by the `before` stages in
+earlier commands finishes and becomes visible to **every access** by the `after` stages in
+later commands ([P36](../design-notes/decisions.md#p36), [P94](../design-notes/decisions.md#p94)).
+Each stage mask can combine multiple `Stage` values with `|`.
 
-Use it between a command that writes memory and a later one that reads (or writes) it: a copy
-then a dispatch that reads the copied data, a dispatch then a copy of its output, two
-dispatches where the second reads what the first wrote, a rendering section then a shader that
-samples its result. Why barriers exist, and why RI's are coarse, is explained in
-[Barriers](../concepts/barriers.md).
+Use it between a command that writes memory and a later command that reads or writes the same
+memory—for example, between a copy and a dispatch that reads the copied data, between a
+dispatch and a copy of its output, between two dispatches where the second reads what the first
+wrote, or between a rendering section and a shader that samples its result.
+[Barriers](../concepts/barriers.md) explains why barriers exist and why RI uses coarse
+stage-to-stage barriers.
 
 | `Stage` | Covers |
 |---|---|
-| `eCopy` | copies and clears |
+| `eCopy` | copies, small writes (`cmdWriteSmallData`), and clears |
 | `eCompute` | compute shaders |
 | `eIndirect` | reading indirect arguments ([`cmdExecuteIndirect`](indirect.md)) |
-| `eVertex` | vertex, hull, domain, geometry, task and mesh shaders |
+| `eVertex` | vertex, hull, domain, geometry, task, and mesh shaders |
 | `ePixel` | pixel shaders |
 | `eRenderTarget` | color attachment reads and writes |
 | `eDepthStencil` | depth and stencil tests and writes |
+| `eAccelerationStructure` | acceleration structure builds, updates, and compactions (requires `DeviceLimits::rayTracing`) |
 | `eAll` | every stage |
 
-A barrier names no texture and changes no layout: textures stay in their resting layout between
-operations ([Image layouts are RI's business](../concepts/layouts.md)).
+A barrier names no resource and changes no image layout: textures stay in their resting layout
+between operations ([Image layouts are RI's business](../concepts/layouts.md)).
 
 ## Signature
 
@@ -90,14 +93,20 @@ After a rendering section, before shaders sample what it wrote:
 ## Rules and errors
 
 - Two reads never need a barrier between them.
-- Not inside a rendering section: end the section, barrier, begin the next.
-- Attachment stages (`eRenderTarget`, `eDepthStencil`): on D3D12 global barriers cannot name
-  attachment accesses, so these stages add nothing there and RI's switch back to rest at
-  `cmdEndRendering` makes the attachment writes visible. Write the barrier anyway: Vulkan uses
-  it.
-- `Stage::eAll` waits for, and blocks, everything: correct but slower than naming the stages.
-- No barrier is needed before the CPU reads results: [`cmdEnd`](cmdBegin.md) and the timeline
-  point handle it.
+- Do not call `cmdBarrier` inside a rendering section: end the section with `cmdEndRendering`,
+  place the barrier, and begin the next section.
+- Attachment stages (`Stage::eRenderTarget`, `Stage::eDepthStencil`): on D3D12, global barriers
+  cannot name attachment accesses, so these stages add nothing and a barrier with only
+  attachment stages on either side records nothing; RI's layout switch back to rest at
+  `cmdEndRendering` already makes attachment writes visible. Write the barrier anyway, because
+  Vulkan uses it.
+- `Stage::eAccelerationStructure` requires `DeviceLimits::rayTracing`; using it without ray
+  tracing support reports `ErrorCategory::eUnsupported`.
+- `Stage::eAll` waits for and blocks every stage; it is correct, but slower than naming only
+  the stages involved.
+- No barrier is needed before the CPU reads results from mapped memory: [`cmdEnd`](cmdBegin.md)
+  (on Vulkan) and waiting for the submission's `TimelinePoint` make GPU writes visible to the
+  CPU.
 - A barrier also covers earlier **submissions**: when a command list reads what a previous
   submission wrote, start it with a barrier (for example `cmdBarrier(cmd, Stage::eAll,
   Stage::eCompute)`). Do not count on submission order alone: Vulkan does not wait between

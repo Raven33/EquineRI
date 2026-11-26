@@ -6,34 +6,43 @@ symbols: [RI::copyLayout, RI::CopyLayout, RI::cmdCopyBufferToTexture, RI::cmdCop
 
 ## What it does
 
-Copies between buffers and textures ([P47](../design-notes/decisions.md#p47)):
+These functions copy texels between buffers and texture views, or between two texture views
+([P47](../design-notes/decisions.md#p47)):
 
-- `RI::copyLayout(device, view, region)` says how the texels of a texture view are laid out in a
-  buffer: `rowPitch` bytes from one row to the next, `layerPitch` from one layer to the next,
-  `size` bytes in all, and the `alignment` the buffer offset needs. The pitches differ per
-  backend and GPU; you never compute them yourself.
-- `RI::cmdCopyBufferToTexture(cmd, src, srcOffset, dst, region)` copies texels from a buffer into a
-  texture view (an upload, from `eUpload` memory).
-- `RI::cmdCopyTextureToBuffer(cmd, src, dst, dstOffset, region)` copies texels from a texture view into
-  a buffer (a readback, into `eReadback` memory).
-- `RI::cmdCopyTexture(cmd, src, dst, region, dstOffset)` copies `region` of one texture view
-  to `dstOffset` in another.
+- `RI::copyLayout(device, view, region)` returns a `RI::CopyLayout` describing how the texels of
+  `view` (within `region`) are laid out in a buffer: `rowPitch` is the byte stride from one row to
+  the next, `layerPitch` is the byte stride from one layer to the next, `size` is the total number
+  of bytes the copy reads or writes from the buffer offset, and `alignment` is the required
+  alignment of that buffer offset. Because these pitches and alignments depend on the backend and
+  GPU, always query them with `copyLayout` instead of computing them yourself.
+- `RI::cmdCopyBufferToTexture(cmd, src, srcOffset, dst, region)` copies texels from buffer `src`
+  (starting at byte offset `srcOffset`) into texture view `dst` (for example, an upload from
+  `MemoryKind::eUpload` memory).
+- `RI::cmdCopyTextureToBuffer(cmd, src, dst, dstOffset, region)` copies texels from texture view
+  `src` into buffer `dst` (starting at byte offset `dstOffset`; for example, a readback into
+  `MemoryKind::eReadback` memory).
+- `RI::cmdCopyTexture(cmd, src, dst, region, dstOffset)` copies `region` from texture view `src`
+  to `dstOffset` in texture view `dst`.
 
-A copy covers **one mip and every layer of the view**: make a [view](view.md) of the mip (and
-layers) to copy. Within each layer, `region` (an `RI::Rect`: `x`, `y`, `width`, `height`)
-selects the texels ([P108](../design-notes/decisions.md#p108)); left default (width and
-height 0) it is the whole mip. `copyLayout` with the same region gives the buffer side of a
-region copy: its `width` and `height` are the region's. Reading the one pixel under the mouse
-is a 1x1 region, not the whole frame. For depth formats, copy one aspect at a
-time (a view with `Aspect::eDepth` or `Aspect::eStencil`); `RI::copyBytesPerTexel(format,
-aspect)` gives its size (4 bytes for depth, also for 24-bit depth; 1 for stencil).
+Every copy covers **one mip and every layer of the view**, so create a [view](view.md) of the mip
+and layers you want to copy. Within each layer, `region` (an `RI::Rect` with `x`, `y`, `width`,
+and `height`) selects the texels to copy ([P108](../design-notes/decisions.md#p108)); if left at
+its default (`{}`, where `x`, `y`, `width`, and `height` are all 0), it selects the whole mip.
+Pass the same `region` to `RI::copyLayout` to get the buffer layout for that region; the returned
+`CopyLayout` sets `width` and `height` to the region's dimensions. For example, reading the single
+pixel under the mouse uses a 1x1 region rather than copying the whole frame. For depth formats, copy
+one aspect at a time using a view with `Aspect::eDepth` or `Aspect::eStencil`.
+`RI::copyBytesPerTexel(format, aspect)` returns the texel size in bytes: 2 bytes for
+`Format::eD16Unorm`, 4 bytes for other depth formats (including 24-bit depth, which is padded to 4
+bytes), 1 byte for stencil, and the format's texel size for color formats.
 
-A [3D texture](texture.md#shapes) copies **slices** where a 2D array copies layers:
-`layout.layers` counts the view's slices, and in the buffer they follow each other with no
-padding (`layerPitch` is `rowPitch * height`, as D3D12 requires). A 3D view and a 2D-array
-view with as many layers copy into each other with `cmdCopyTexture`.
+For a [3D texture](texture.md#shapes), the view's `layerCount` selects **depth slices** instead of
+array layers: `layout.layers` equals the number of slices in the view, and those slices follow
+each other in the buffer with no padding (`layout.layerPitch` equals `layout.rowPitch *
+layout.height`, as D3D12 requires). You can also copy between a 3D view and a 2D-array view that
+has the same number of layers using `RI::cmdCopyTexture`.
 
-Buffer-to-buffer copies are [`cmdCopyBuffer`](cmdCopyBuffer.md).
+For buffer-to-buffer copies, use [`RI::cmdCopyBuffer`](cmdCopyBuffer.md).
 
 ## Signature
 
@@ -84,39 +93,47 @@ Buffer-to-buffer copies are [`cmdCopyBuffer`](cmdCopyBuffer.md).
     ```
 
     What to watch for: rows are 256-byte aligned and each subresource's data starts on a
-    512-byte boundary; `GetCopyableFootprints` gives the exact layout. One `CopyTextureRegion`
-    per subresource (per layer and per plane).
+    512-byte boundary; `GetCopyableFootprints` gives the exact layout. Record one
+    `CopyTextureRegion` call per subresource (per layer and per plane).
 
 ## How RI does it
 
-- **Vulkan**: `vkCmdCopyBufferToImage2`, `vkCmdCopyImageToBuffer2`, `vkCmdCopyImage2` with one
-  region (the copy region becomes its image offset and extent). The row pitch follows `optimalBufferCopyRowPitchAlignment`, the offset alignment
-  `optimalBufferCopyOffsetAlignment` (at least the texel size and 4). A texture that rests in
-  `GENERAL` is copied in place; others (mode T) switch to the transfer layout and back, with
-  RI's exact/full halves ([P68](../design-notes/decisions.md#p68)).
-- **D3D12**: `CopyTextureRegion` per layer, rows on 256 bytes, layers on 512 bytes; one copy
-  for all the slices of a 3D view (texture to texture: one per slice). A region becomes the
-  source box and the destination's x and y; the buffer footprint takes the region's size. Textures
-  with copy usage rest in `DIRECT_QUEUE_COMMON`, which allows copies: no switch.
+- **Vulkan**: Uses `vkCmdCopyBufferToImage2`, `vkCmdCopyImageToBuffer2`, and `vkCmdCopyImage2`
+  with one region, mapping the copy `region` to the image offset and extent. `copyLayout` aligns
+  `rowPitch` to `optimalBufferCopyRowPitchAlignment` (and a whole multiple of the texel size), and
+  `alignment` to at least `optimalBufferCopyOffsetAlignment`, the texel size, and 4. A texture
+  that rests in `VK_IMAGE_LAYOUT_GENERAL` is copied in place; textures in
+  `LayoutMode::eTransitions` (mode T) switch to the transfer layout
+  (`VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL` or `VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL`) before the copy
+  and back afterward, using RI's exact/full barrier halves ([P68](../design-notes/decisions.md#p68)).
+- **D3D12**: Uses `CopyTextureRegion` once per layer (or once for all slices of a 3D view in buffer
+  copies, and once per slice in `cmdCopyTexture`). `copyLayout` aligns `rowPitch` to 256 bytes and
+  `alignment` (and non-3D `layerPitch`) to 512 bytes. The buffer footprint takes the region's
+  `width` and `height`; `region.x` and `region.y` set the destination offset in
+  `cmdCopyBufferToTexture` and the source `D3D12_BOX` in `cmdCopyTextureToBuffer` and
+  `cmdCopyTexture` (with `dstOffset` as the destination offset). Textures with copy usage rest in
+  `DIRECT_QUEUE_COMMON`, which allows copies directly without a layout switch.
 
 ## Rules and errors
 
-- The texture needs `TextureUsage::eCopyDst` to be written by a copy and `eCopySrc` to be read
-  (**programmer error** in validation builds). The buffer needs `BufferUsage::eCopySrc` /
-  `eCopyDst` (**programmer error**).
-- The view covers one mip and one aspect; buffer copies need a single-sampled texture.
-- The buffer offset is a multiple of `layout.alignment`, and `offset + layout.size` fits in the
-  buffer.
-- A region is not empty and lies inside the mip; a region left default must stay at 0, 0.
-  Depth, stencil and multisampled views copy only whole, as D3D12 requires (**programmer
-  error** for a smaller region, on both backends).
-- `cmdCopyTexture`: the region fits at `dstOffset` in the destination; same layer count, sample
-  count and texel size.
-- Not inside a rendering section. Copies count as `Stage::eCopy` for
-  [barriers](cmdBarrier.md): a barrier from the work that wrote the source, and one to the
-  work that reads the destination.
-- A texture over memory another resource used must be [discarded](cmdDiscard.md) before a
-  copy writes it (validation builds report it).
+- A texture written by a copy needs `TextureUsage::eCopyDst`, and a texture read by a copy needs
+  `TextureUsage::eCopySrc` (**programmer error** in validation builds). A buffer read by a copy
+  needs `BufferUsage::eCopySrc`, and a buffer written by a copy needs `BufferUsage::eCopyDst`
+  (**programmer error**).
+- The texture view must cover one mip and one aspect (not both depth and stencil). Buffer copies
+  require a single-sampled texture.
+- The buffer offset must be a multiple of `layout.alignment`, and `offset + layout.size` must fit
+  within the buffer.
+- `region` must not be empty and must lie inside the mip; if left default (`width` and `height` 0),
+  `x` and `y` must also be 0. Depth, stencil, and multisampled views can only be copied whole, as
+  D3D12 requires (**programmer error** for a smaller region on both backends).
+- In `cmdCopyTexture`, `region` placed at `dstOffset` must fit inside the destination mip, and the
+  source and destination views must have the same layer count, sample count, and texel byte size.
+- Copies cannot be recorded inside a rendering section. They count as `Stage::eCopy` for
+  [barriers](cmdBarrier.md): place a barrier after the work that wrote the source, and another
+  before the work that reads the destination.
+- A texture placed over memory that another resource used must be [discarded](cmdDiscard.md)
+  before a copy writes to it (validation builds report this).
 
 ## Related decisions
 

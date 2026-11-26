@@ -6,18 +6,24 @@ symbols: [RI::D3D12::NativeDeviceAdditions, RI::D3D12::createDevice, RI::D3D12::
 
 ## What it does
 
-D3D12 has no feature enable step: once the device exists, everything the GPU supports is
-available. A few things must still happen **before** `D3D12CreateDevice`, such as
-`D3D12EnableExperimentalFeatures` for preview shader models. For those, the D3D12 backend
-has a second `createDevice` with a **hook**, `beforeDeviceCreation`, that RI calls just
-before it creates the device ([P60](../../design-notes/decisions.md#p60),
-[P92](../../design-notes/decisions.md#p92)). All of it lives in `<RI/D3D12/Native.hpp>`.
+D3D12 has no feature-enable step at device creation: once the device exists, everything
+the GPU supports is available. A few operations must still happen **before**
+`D3D12CreateDevice`, such as calling `D3D12EnableExperimentalFeatures` for preview shader
+models. For those, the D3D12 backend provides `RI::D3D12::createDevice` alongside
+[`RI::createDevice`](../../reference/createDevice.md). It accepts a
+`NativeDeviceAdditions` struct with a `beforeDeviceCreation` callback that RI invokes just
+before creating the device ([P60](../../design-notes/decisions.md#p60),
+[P92](../../design-notes/decisions.md#p92)). All of these declarations live in
+`<RI/D3D12/Native.hpp>`.
 
 Step by step:
 
-1. write a function `void hook(IDXGIAdapter1 *adapter, void *user)`;
-2. pass it in `.beforeDeviceCreation`, and anything it needs in `.user`;
-3. RI picks the adapter for your GPU, calls `hook(adapter, user)`, then creates the device.
+1. Write a callback with the signature `void hook(IDXGIAdapter1 *adapter, void *user)`.
+2. Pass it in `NativeDeviceAdditions::beforeDeviceCreation`, and pass any context pointer it
+   needs in `NativeDeviceAdditions::user`.
+3. Call `RI::D3D12::createDevice(desc, additions)`: RI selects the `IDXGIAdapter1` for
+   `desc.gpu`, calls `beforeDeviceCreation(adapter, user)` if non-null, and then calls
+   `D3D12CreateDevice`.
 
 ## Signature
 
@@ -61,16 +67,18 @@ Step by step:
 ## The Agility SDK exports
 
 A D3D12 executable must export the Agility SDK version and path, or Windows loads its own,
-older D3D12 runtime. Exporting them from a library has no effect. RI provides a macro for
-it; put it in exactly one `.cpp` file of each D3D12 executable, at namespace scope
+older D3D12 runtime. Exporting those symbols from a library has no effect. Include
+`<D3D12AgilityExports.hpp>` and invoke `EQUINE_D3D12_AGILITY_SDK_EXPORTS()` at namespace
+scope in exactly one `.cpp` file of each D3D12 executable
 ([P55](../../design-notes/decisions.md#p55)):
 
 ```cpp
 --8<-- "snippets/d3d12/native-device.cpp:agility-exports"
 ```
 
-and in CMake, `equine_deploy_agility_sdk(<target>)` copies the runtime next to the
-executable. In plain D3D12, the same two exports look like this:
+In CMake, call `equine_deploy_agility_sdk(<target>)` to copy the Agility SDK runtime
+(`D3D12Core.dll` and `d3d12SDKLayers.dll`) into a `D3D12/` folder next to the executable.
+In plain D3D12, the same two exports look like this:
 
 ```cpp
 --8<-- "snippets/d3d12/device.cpp:agility-exports"
@@ -78,13 +86,14 @@ executable. In plain D3D12, the same two exports look like this:
 
 ## Rules
 
-- The hook runs **only** in `createDevice`. `listGpus` also creates short-lived devices to
-  check each adapter; the hook does not run for those.
-- The hook runs after the validation debug layer is turned on (validation builds), on the
-  adapter that matches your `Gpu`.
+- The `beforeDeviceCreation` callback runs **only** in `RI::D3D12::createDevice`.
+  `RI::listGpus` also creates short-lived devices to check each adapter, and the callback
+  does not run for those.
+- In validation builds (`EQUINE_VALIDATION`), the callback runs after RI enables the D3D12
+  debug layer, on the `IDXGIAdapter1` that matches `desc.gpu`.
 - D3D12 returns the same `ID3D12Device` for every device created on one adapter. Two RI
-  devices on one GPU share it, each holding a reference; a feature turned on by one hook
-  affects both.
+  devices on one GPU share that `ID3D12Device`, each holding a reference, so a feature
+  enabled by one callback affects both.
 
 ## Native handles
 
@@ -96,8 +105,8 @@ executable. In plain D3D12, the same two exports look like this:
 --8<-- "snippets/d3d12/native-device.cpp:native-handles"
 ```
 
-The pointers are **borrowed**: RI keeps its references and releases them in
-`destroyDevice`. Call `AddRef` if you need one to outlive the device.
+The returned pointers are **borrowed**: RI keeps its references and releases them in
+`RI::destroyDevice`. Call `AddRef` if you need a pointer to outlive the device.
 
 ## Related decisions
 

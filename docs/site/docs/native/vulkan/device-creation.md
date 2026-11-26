@@ -6,25 +6,26 @@ symbols: [RI::Vk::DeviceFeatures, RI::Vk::defaultDeviceFeatures, RI::Vk::NativeD
 
 ## What it does
 
-[`RI::createDevice`](../../reference/createDevice.md) turns on every feature the GPU
-supports except robustness, and the extensions RI uses. When you need something else (robust
-buffer access to debug an out-of-bounds read, an extension RI does not enable), the Vulkan
-backend has a second `createDevice` that takes **native additions**
-([P60](../../design-notes/decisions.md#p60), [P92](../../design-notes/decisions.md#p92)).
-All of it lives in `<RI/Vk/Native.hpp>`.
+[`RI::createDevice`](../../reference/createDevice.md) enables the Vulkan extensions RI uses
+and every feature the GPU supports, except robustness and capture/replay features. When you
+need something else—such as robust buffer access to debug an out-of-bounds read, or an
+extension RI does not enable—the Vulkan backend provides `RI::Vk::createDevice`, which takes
+a `NativeDeviceAdditions` struct ([P60](../../design-notes/decisions.md#p60),
+[P92](../../design-notes/decisions.md#p92)). All of these declarations live in
+`<RI/Vk/Native.hpp>`.
 
-There are three ways to change the device, and you can combine them:
+You can customize the created device in three ways, and you can combine them:
 
-1. **Change RI's features.** `RI::Vk::defaultDeviceFeatures(gpu)` returns exactly what RI
-   would enable, as a plain struct of Vulkan feature structures. Change any field and pass a
-   pointer to it in `.features`.
-2. **Add extensions.** List extension names in `.extensions`; RI enables them alongside its
-   own.
-3. **Add feature structures RI does not know.** Put them in `.pNext`. RI appends your chain
-   after its own and does not touch it.
+1. **Change RI's features.** `RI::Vk::defaultDeviceFeatures(gpu)` returns the features RI
+   would enable by default, packed into a plain struct of Vulkan feature structures.
+   Modify any field and pass a pointer to the struct in `.features`.
+2. **Add extensions.** List extra extension names in `.extensions`; RI enables them
+   alongside its own extensions.
+3. **Add feature structures RI does not know.** Pass a chain in `.pNext`. RI appends your
+   chain after its own feature chain without modifying it.
 
-A fourth addition is for testing and measuring: `.layoutMode` forces how the backend hides
-image layouts (below).
+A fourth field, `.layoutMode`, is for testing and measuring: it forces how the Vulkan
+backend hides image layouts (see below).
 
 ## Signature
 
@@ -62,10 +63,10 @@ The Vulkan backend hides image layouts in one of three **layout modes**
 
 | `layoutMode` | Effect |
 |---|---|
-| `eAuto` (default) | `eUnified` when `VK_KHR_unified_image_layouts` is enabled with its `unifiedImageLayouts` feature; otherwise `eTransitions` until the Milestone 3 measurement decides per GPU |
-| `eUnified` | every texture rests in `GENERAL`, no switches; needs the extension (**unsupported** error otherwise) |
-| `eGeneral` | mode G: `GENERAL` everywhere without the extension |
-| `eTransitions` | mode T: resting layouts per usage, switched around RI's operations |
+| `eAuto` (default) | Selects `eUnified` when `VK_KHR_unified_image_layouts` is enabled with its `unifiedImageLayouts` feature, and `eTransitions` otherwise |
+| `eUnified` | Every texture rests in `VK_IMAGE_LAYOUT_GENERAL` with no layout switches; requires `VK_KHR_unified_image_layouts` and `unifiedImageLayouts` (reports an **unsupported** error otherwise) |
+| `eGeneral` | Mode G: every texture rests in `VK_IMAGE_LAYOUT_GENERAL` without the extension, with no layout switches |
+| `eTransitions` | Mode T: each texture rests in a layout chosen from its usage flags, and RI switches layouts around its own operations |
 
 Your RI code is identical in every mode ([P16](../../design-notes/decisions.md#p16)); only
 native code that touches RI's textures sees the difference, through each texture's resting
@@ -96,29 +97,35 @@ already filled in, without the `sType` / `pNext` bookkeeping.
 
 ## Rules
 
-- **`sType` and `pNext` in `DeviceFeatures` are ignored.** RI links the structures itself.
-- Members of extensions RI does not enable on this GPU are ignored (e.g. `mesh` on a GPU
-  without `VK_EXT_mesh_shader`). `v14` is used only on Vulkan 1.4 devices.
-- After your changes, RI **turns off features whose prerequisites are off**, so
-  `vkCreateDevice` stays valid. Today: update-after-bind for uniform/storage (texel)
-  buffers when robust buffer access is on and the GPU cannot combine them; multiview mesh
-  shaders without multiview; acceleration structures without buffer device addresses; ray
-  queries without acceleration structures; and two features that need extensions RI does
-  not enable (per-primitive shading rate in mesh shaders, unified image layouts for video).
+- **`sType` and `pNext` in `DeviceFeatures` are ignored.** RI sets `sType` and links the
+  structures itself.
+- **Unused extension structs are ignored.** Fields for extensions RI does not enable on this
+  GPU are not linked into `VkDeviceCreateInfo` (for example, `mesh` on a GPU without
+  `VK_EXT_mesh_shader`). `v14` is linked only on Vulkan 1.4 devices.
+- **RI turns off features whose prerequisites are off.** After applying your
+  `DeviceFeatures`, RI disables unsupported combinations so `vkCreateDevice` stays valid:
+  update-after-bind for uniform, storage, and texel buffers when `robustBufferAccess` is
+  enabled on a GPU whose `robustBufferAccessUpdateAfterBind` property is false;
+  `multiviewMeshShader` when `multiview` is off; `accelerationStructure` when
+  `bufferDeviceAddress` is off; `rayQuery` when `accelerationStructure` is off; and
+  `primitiveFragmentShadingRateMeshShader` and `unifiedImageLayoutsVideo`, which require
+  extensions RI does not enable.
 - **Do not put RI's structures in `pNext`**, nor their single-feature equivalents (for
-  example `VkPhysicalDeviceImageRobustnessFeatures`, which duplicates
+  example, `VkPhysicalDeviceImageRobustnessFeatures`, which duplicates
   `v13.robustImageAccess`): Vulkan forbids chaining the same feature twice. Change
   `DeviceFeatures` instead.
-- `defaultDeviceFeatures` opens a short-lived instance to ask the GPU. Call it with a `Gpu`
-  from `listGpus`.
-- RI's own commands need some features (mutable descriptors, timeline semaphores, buffer
-  device addresses, synchronization2, descriptor indexing with update-after-bind, dynamic
-  rendering, separate depth-stencil layouts, host query reset). Turning one
-  of them off in `DeviceFeatures` makes `createDevice` report an **unsupported** error that
-  names it. `mutableDescriptor` is the structure of `VK_EXT_mutable_descriptor_type`, which
-  RI's [descriptor heaps](../../concepts/descriptors.md) are built on.
-- An extension or feature the GPU does not support makes `vkCreateDevice` fail, reported as
-  **unsupported** through the [error channel](../../concepts/error-channel.md).
+- `defaultDeviceFeatures` opens a short-lived Vulkan instance to query the GPU's supported
+  features. Call it with a `Gpu` from `listGpus`.
+- RI's own commands require several features (such as mutable descriptors, timeline
+  semaphores, buffer device addresses, `synchronization2`, descriptor indexing with
+  update-after-bind, dynamic rendering, separate depth-stencil layouts, and host query
+  reset). Turning any required feature off in `DeviceFeatures` makes `createDevice` report
+  an **unsupported** error that names the missing feature. `mutableDescriptor` corresponds to
+  `VK_EXT_mutable_descriptor_type`, which RI's
+  [descriptor heaps](../../concepts/descriptors.md) are built on.
+- Requesting an extension or feature that the GPU does not support makes `vkCreateDevice`
+  fail, which RI reports as **unsupported** through the
+  [error channel](../../concepts/error-channel.md).
 
 ## Native handles
 
@@ -134,14 +141,15 @@ RI loads Vulkan with **volk** and never links the system loader
 ([P89](../../design-notes/decisions.md#p89)):
 
 - **Device-level functions** (`vkCmd*`, `vkCreateBuffer`, `vkDeviceWaitIdle`, ...): call them
-  through `functions`, the device's own function table. It skips the loader's dispatch.
+  through `NativeDevice::functions`, which is the device's own `VolkDeviceTable` and skips
+  the loader's dispatch.
 - **Core instance-level functions** (`vkGetPhysicalDeviceProperties`, ...): call them
-  directly; they are volk's globals.
+  directly; volk provides them as globals.
 - **Instance extension functions**: fetch them with
-  `vkGetInstanceProcAddr(instance, "...")`. Volk's globals follow the newest instance, which
-  may lack the extension.
+  `vkGetInstanceProcAddr(instance, "...")`. Volk's globals follow the most recently created
+  instance, which may lack the extension.
 
-The handles are borrowed: RI destroys them in `destroyDevice`.
+The returned handles are borrowed: RI destroys them in `destroyDevice`.
 
 ## Related decisions
 

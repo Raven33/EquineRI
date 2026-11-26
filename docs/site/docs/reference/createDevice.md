@@ -19,31 +19,36 @@ Step by step, `createDevice`:
    D3D12, its own DXGI factory. Two devices never share these
    ([P92](../design-notes/decisions.md#p92));
 2. finds your GPU again by its `id`, and checks it still meets RI's requirements;
-3. creates the native device with **every feature the GPU supports turned on**, so Vulkan
-   behaves like D3D12, which has no feature list ([P60](../design-notes/decisions.md#p60));
+3. creates the native device with **every feature the GPU supports turned on** (except robustness and
+   capture/replay), so Vulkan behaves like D3D12, which has no feature list
+   ([P60](../design-notes/decisions.md#p60));
 4. gets one **graphics queue** (Vulkan: from a queue family with graphics and compute; D3D12:
    a DIRECT queue);
 5. prepares what the rest of RI needs: the queue's timeline (a Vulkan timeline semaphore or a
-   D3D12 fence, see [Timeline points](../concepts/timeline.md)), the memory type behind each
+   D3D12 fence, see [Timeline points](../concepts/timeline.md)), the mapping for each
    [memory kind](../concepts/memory.md), and on Vulkan the descriptor set layouts behind
-   [descriptor heaps](../concepts/descriptors.md), and on Vulkan the **layout mode** (below);
+   [descriptor heaps](../concepts/descriptors.md) and the **layout mode** (described below);
 6. fills in [`device.limits`](DeviceLimits.md) and `device.graphicsQueue`;
 7. in validation builds, turns on the native validation layer and routes its errors to the
    [error channel](../concepts/error-channel.md) (see [Validation](../concepts/validation.md)).
 
-On Vulkan, the GPU must also support what RI's own commands rely on, or `createDevice`
-reports an **unsupported** error naming what is missing: `VK_EXT_mutable_descriptor_type`,
-timeline semaphores, buffer device addresses, synchronization2, descriptor indexing with
-partially bound, variable-count, update-after-bind descriptors of every buffer and image type,
-`dynamicRendering` (rendering sections without render pass objects),
-`separateDepthStencilLayouts` (depth-only views) and `hostQueryReset` (resetting queries from
-the CPU). Every GPU at RI's hardware floor has them.
+On Vulkan, the GPU must also support every feature RI's own commands rely on, or `createDevice`
+reports an **unsupported** error naming what is missing: `VK_EXT_mutable_descriptor_type` (with
+`mutableDescriptorType`), timeline semaphores, buffer device addresses, `synchronization2`,
+descriptor indexing with runtime arrays, partially bound, variable-count, and update-after-bind
+descriptors of every buffer and image type, `dynamicRendering` (rendering without render pass
+objects), `separateDepthStencilLayouts` (depth-only views), `hostQueryReset` (resetting queries
+from the CPU), `occlusionQueryPrecise`, `pipelineStatisticsQuery`, `drawIndirectCount`,
+`multiDrawIndirect`, `fillModeNonSolid`, `depthClamp`, `depthBiasClamp`, and `imageCubeArray`.
+Every GPU at RI's hardware floor supports them.
 
-On Vulkan, `createDevice` also chooses how the backend hides image layouts, the **layout mode**
-([P78](../design-notes/decisions.md#p78)): `eUnified` when the driver has
-`VK_KHR_unified_image_layouts`, otherwise `eTransitions`. It changes nothing in your code; see
-[Image layouts are RI's business](../concepts/layouts.md). The mode in use is
-`RI::Vk::native(device).layoutMode`, and a native option forces one
+On Vulkan, `createDevice` also chooses how the backend hides image layouts, called the **layout
+mode** ([P78](../design-notes/decisions.md#p78)): it picks `eUnified` when the driver supports
+`VK_KHR_unified_image_layouts` and its `unifiedImageLayouts` feature, and `eTransitions`
+otherwise. This choice changes nothing in your RI code; see
+[Image layouts are RI's business](../concepts/layouts.md). You can inspect the active mode via
+`RI::Vk::native(device).layoutMode`, or force a specific mode through
+`RI::Vk::NativeDeviceAdditions::layoutMode`
 ([Vulkan: device creation](../native/vulkan/device-creation.md)).
 
 The returned `device.gpu` is a fresh description of the GPU, read while creating the device.
@@ -119,7 +124,7 @@ your own renderer, not necessarily what RI does internally.
 
     - D3D12 has no feature list: once the device exists, everything the GPU supports is
       available. Ask with `CheckFeatureSupport` before using something.
-    - The executable must export the Agility SDK version, or Windows uses its own, older
+    - The executable must export the Agility SDK version and path, or Windows uses its own, older
       D3D12 runtime:
 
         ```cpp
@@ -138,12 +143,15 @@ your own renderer, not necessarily what RI does internally.
 - capture/replay features (for capture tools; they can change how drivers place memory);
 - features that need an extension RI does not enable.
 
-It does **not** mean every extension, because some extensions change behaviour just by
-being on. RI always enables mutable descriptor type (required, for descriptor heaps), and
-enables these extensions when the GPU has them: swapchain, mesh shader,
-deferred host operations with acceleration structure and ray query, unified image layouts,
-and device fault (validation builds only). The instance always has `VK_EXT_debug_utils`,
-for object names and markers ([P53](../design-notes/decisions.md#p53)).
+It does **not** mean every extension, because some extensions change behaviour just by being on.
+RI always enables `VK_EXT_mutable_descriptor_type` (required for descriptor heaps), and enables
+these extensions when the GPU supports them: `VK_KHR_swapchain`, `VK_EXT_mesh_shader`,
+`VK_KHR_deferred_host_operations` together with `VK_KHR_acceleration_structure` (and
+`VK_KHR_ray_query` when present), `VK_KHR_unified_image_layouts`,
+`VK_EXT_device_generated_commands` (on Vulkan 1.4 devices, except on NVIDIA in validation builds
+with GPU-assisted validation enabled), and `VK_EXT_device_fault` (in validation builds only).
+The device's Vulkan instance always enables `VK_EXT_debug_utils` for object names and markers
+([P53](../design-notes/decisions.md#p53)), along with available surface extensions.
 
 To change any of this (turn robustness on, add an extension), use the native overload
 described in [Vulkan device creation](../native/vulkan/device-creation.md). On D3D12, a hook
@@ -155,17 +163,17 @@ runs just before the device is created: [D3D12 device creation](../native/d3d12/
   hand-made `RI::Gpu`) reports a **programmer error**:
   `the GPU '<name>' is not available; pass a GPU returned by listGpus()`.
 - Vulkan validation builds need `VK_LAYER_KHRONOS_validation` installed; D3D12 validation
-  builds need the Agility SDK debug layer next to the executable. Otherwise:
-  **unsupported** error.
+  builds need the Agility SDK debug layer next to the executable. Otherwise, `createDevice`
+  reports an **unsupported** error.
 - `RI::Device` is a thin value: **copies refer to the same device**
   ([P81](../design-notes/decisions.md#p81)). Destroy it once.
 - `destroyDevice` on a device that was never created, or on the copy you already destroyed,
-  reports a **programmer error**. Other copies of a destroyed device are not detected
-  today: do not use them.
-- Wait for the GPU to finish the device's work before destroying it (there is no work
-  submission yet; this matters once there is).
-- Several devices may exist at once, also on the same GPU. On D3D12 they share one
-  `ID3D12Device`, each holding a reference.
+  reports a **programmer error**. Other copies of a destroyed device are not detected, so do not
+  use them after destroying the device.
+- Wait for the GPU to finish all work submitted to the device before calling `destroyDevice` (for
+  example, by waiting on the timeline point of the last submission).
+- You can create several devices at once, even on the same GPU. On D3D12 they share one
+  `ID3D12Device`, with each RI device holding a reference.
 
 ## Related decisions
 

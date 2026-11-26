@@ -1,13 +1,16 @@
 # Debugging
 
-RI's debugging aids, from always-on to validation builds only
+EquineRI provides debugging aids that range from always-on object names and command markers
+to validation-only crash diagnostics, shader `printf`, and GPU-assisted validation
 ([P53](../design-notes/decisions.md#p53)).
 
 ## Always on: names and markers
 
-Name your objects and group your commands into regions, and GPU debuggers (RenderDoc, PIX,
-Nsight) and validation messages show those names instead of raw handles: see
-[`RI::setName`, `RI::cmdBeginMarker`](../reference/debugging.md).
+Object names and command markers are active in every build, including release builds.
+Give objects a `name` at creation or rename them with `RI::setName`, and group commands
+into nested regions with `RI::cmdBeginMarker` and `RI::cmdEndMarker`. GPU debuggers
+(RenderDoc, PIX, Nsight) and validation messages then show those names instead of raw
+handles: see [`RI::setName`, `RI::cmdBeginMarker`](../reference/debugging.md).
 
 ```cpp
 --8<-- "snippets/ri/debugging.cpp:names"
@@ -15,22 +18,25 @@ Nsight) and validation messages show those names instead of raw handles: see
 
 ## Validation builds: crash diagnostics
 
-When the GPU crashes (a hang, a page fault from a wrong address or index), the next
-submission or wait reports a **device lost** error on the [error channel](error-channel.md).
-In a [validation build](validation.md) the message also says where:
+When the GPU crashes (for example from a hang or a page fault caused by an invalid address
+or index), the next queue submission, wait, or swapchain operation reports a **device lost**
+error on the [error channel](error-channel.md). In a [validation build](validation.md), the
+error message also includes backend diagnostic details:
 
-- **D3D12**: DRED is on. The message lists each command list that did not finish, with how
-  many of its operations completed and the next operation, and the GPU address of a page
-  fault with the allocations around it (named with `setName`).
-- **Vulkan**: `VK_EXT_device_fault` is on when the GPU has it. The message carries the
-  driver's description, the faulting addresses and vendor details.
-
-Name your objects: the reports use the names.
+- **D3D12**: Device Removed Extended Data (DRED) is enabled. The message lists each
+  command list that did not finish—showing how many of its operations completed and the
+  next operation—and, for a page fault, the faulting GPU address together with any existing
+  or recently freed allocations at that address. Both command lists and allocations appear
+  under the names you gave them.
+- **Vulkan**: `VK_EXT_device_fault` is enabled when the GPU supports it. The message
+  includes the driver's description, any faulting addresses, and vendor-specific fault
+  details.
 
 ## Validation builds: shader printf (Vulkan)
 
-On Vulkan, `printf` in a shader prints to standard output in validation builds, through the
-validation layer. DXIL has no `printf` yet, so guard it for SPIR-V:
+On Vulkan, `printf` in a shader prints to standard output in validation builds through the
+validation layer (`printf_enable` and `printf_to_stdout`). DXIL does not support `printf`
+yet, so guard the call for SPIR-V:
 
 ```hlsl
 #ifdef __spirv__
@@ -38,16 +44,18 @@ validation layer. DXIL has no `printf` yet, so guard it for SPIR-V:
 #endif
 ```
 
-A D3D12 version (a buffer the shader writes, read back and printed) is a planned helper.
-Release builds compile the call but print nothing.
+A buffer-backed D3D12 version is planned as a helper. In release builds, the validation
+layer is not loaded, so the call still compiles on Vulkan but prints nothing.
 
 ## Validation builds: GPU-assisted validation
 
-Bindless indices are not visible to the CPU: an out-of-range slot, a descriptor of the
-wrong type, or a buffer address past the end is only seen when the shader runs. Validation
-builds turn on the GPU-instrumented checks of both backends: Vulkan **GPU-AV** (validation
-layer setting `gpuav_enable`) and D3D12 **GPU-based validation**. Errors go to the error
-channel like other validation errors.
+Because bindless indices and GPU buffer addresses are resolved on the GPU, CPU-side
+validation cannot catch an out-of-range descriptor slot, a descriptor of the wrong type, or
+an out-of-bounds buffer address. Validation builds therefore enable each backend's
+GPU-instrumented checks by default: Vulkan **GPU-AV** (layer setting `gpuav_enable`) and
+D3D12 **GPU-based validation**. Errors are sent to the [error channel](error-channel.md) as
+programmer errors, and you can disable these GPU-side checks by setting
+`EQUINE_GPU_VALIDATION=0` in the environment.
 
-They have a cost: shaders are instrumented when pipelines are created, and device creation
-takes a few seconds longer on Vulkan. Release builds have none of it.
+These checks add overhead: shaders are instrumented when pipelines are created, and device
+creation takes longer on Vulkan. Release builds omit all of them.
