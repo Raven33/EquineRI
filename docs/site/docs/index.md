@@ -7,7 +7,7 @@ the GPU should be trivial, while you keep roughly 90% of the control a native AP
 { .chapo }
 
 !!! info "Status"
-    The v1 API (Milestones 1–4 of the plan) is implemented on both Vulkan and D3D12: GPUs and
+    The v1 API is implemented on both Vulkan and D3D12: GPUs and
     devices, memory and placed buffers, textures and views, bindless descriptor heaps and
     samplers, compute, graphics, and mesh pipelines with root data, command lists, barriers,
     rendering sections, resolves, clears, copies, submission with timeline points, indirect
@@ -25,8 +25,10 @@ the GPU should be trivial, while you keep roughly 90% of the control a native AP
 4. **[Native access](native/index.md)**: how to reach the Vulkan or D3D12 objects behind RI.
 5. **[Helpers](helpers/index.md)**: optional conveniences built on RI, each replaceable by
    your own.
+<!-- internal -->
 6. **[Design notes](design-notes/index.md)**: the decision log. Pages cite decisions by
    number (P60, P92, ...).
+<!-- /internal -->
 
 ## Also a teaching resource
 

@@ -50,11 +50,13 @@ RI function that failed (or its internal check), not to your own code. Run under
 to see your own frame in the call stack.
 
 !!! note "Still open"
-    The per-category policy is decision X1, left open on purpose: it will be settled by
-    using the API. Proposals on record are to keep aborting for programmer errors,
-    unsupported features, and device loss, and to return a status for swapchain recreation,
-    allocation failure, and pipeline creation (for shader hot reload). Signatures may change
-    when that happens.
+    The per-category policy is left open on purpose: it will be settled by using the API.
+    Proposals on record are to keep aborting for programmer errors, unsupported features,
+    and device loss, and to return a status for swapchain recreation, allocation failure,
+    and pipeline creation (for shader hot reload). Signatures may change when that happens.
+    <!-- internal -->
+    It is open question X1 of the [decision log](../design-notes/decisions.md).
+    <!-- /internal -->
 
 ## Where errors come from
 

@@ -7,7 +7,7 @@ contrôle qu'offre une API native ([P1](design-notes/decisions.md#p1)).
 { .chapo }
 
 !!! info "État d'avancement"
-    La conception et la première version (v1, jalons 1 à 4 du plan) sont implémentées
+    La conception et la première version (v1) sont implémentées
     sur les deux backends : GPU et devices, mémoire et buffers placés, tas de descripteurs
     bindless, pipelines de calcul et graphiques avec données racine, textures et sections
     de rendu, listes de commandes, barrières, soumission avec points de timeline,
@@ -27,8 +27,10 @@ contrôle qu'offre une API native ([P1](design-notes/decisions.md#p1)).
    derrière RI.
 5. **[Aides](helpers/index.md)** : des utilitaires optionnels construits uniquement sur
    l'API publique de RI, que vous pouvez remplacer par les vôtres.
+<!-- internal -->
 6. **[Notes de conception](design-notes/index.md)** : le journal des décisions. Les pages
    citent les décisions par leur numéro (P60, P92…).
+<!-- /internal -->
 
 Les pages qui ne sont pas encore traduites s'affichent en anglais.
 

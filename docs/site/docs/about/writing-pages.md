@@ -33,6 +33,7 @@ selector only appears on a site published with `mike` (see [Versions](#versions)
 | Path | What |
 |---|---|
 | `docs/site/mkdocs.yml` | Site configuration and navigation. |
+| `docs/site/mkdocs.release.yml` | The release build: `mkdocs.yml` without the internal pages ([below](#release-builds)). |
 | `docs/site/docs/` | The pages. `page.md` is English; `page.fr.md` is its French translation. |
 | `docs/site/templates/reference-page.md` | The template for a reference page. |
 | `docs/site/snippets/{ri,vulkan,d3d12}/` | Code examples: complete, compilable source files. |
@@ -40,6 +41,10 @@ selector only appears on a site published with `mike` (see [Versions](#versions)
 | `docs/site/scripts/` | Header extraction, decision log, coverage report, and code-documentation check. |
 | `docs/site/hooks/equine_docs.py` | Runs `generate.py` before each build and replaces missing includes with placeholders. |
 | `docs/site/generated/` | Generated includes (signatures, `api.json`). Not committed. |
+| `docs/site/versions/` | Every version with the selector, from `scripts/build_versions.py` ([below](#versions)). Not committed. |
+| `docs/site/docs/assets/` | The bundled Mermaid script and `extra.css` (the site's fonts and colors). |
+| `docs/site/hooks/design_panel.py` | Adds the design tweak panel, under `mkdocs serve` only. |
+| `docs/site/design/` | Design tools for the site's look: a PDF round trip and the tweak panel; see its `README.md`. |
 
 ## Add a reference page
 
@@ -118,6 +123,21 @@ Every file is compiled as an object file and never run. D3D12 snippets are compi
 when the D3D12 backend is enabled (Windows, `clangcl-debug`). The usual clang-tidy checks
 apply, so every `if` body needs braces.
 
+## Diagrams
+
+Draw a diagram as a `mermaid` code block; the [timeline page](../concepts/timeline.md) has a
+sequence diagram. Mermaid ships with the site (`assets/javascripts/`), so diagrams render
+offline too.
+
+````markdown
+```mermaid
+sequenceDiagram
+    participant CPU
+    participant Queue as Graphics queue
+    CPU->>Queue: submit(A) returns {1}
+```
+````
+
 ## Signatures
 
 `docs/site/scripts/extract_headers.py` reads the public headers (`src/RI/*.hpp`,
@@ -144,14 +164,59 @@ English. Navigation titles are translated in `docs/site/mkdocs.yml` (`nav_transl
 The coverage report lists stale translations: pages whose English text changed after the
 translation (by git history).
 
-## Versions
+## Release builds
 
-The version selector reads the versions published with `mike`, each a full copy of the
-built site. Until v1, only two are kept: `dev` (the development branch) and `latest` (the
-last release). Nothing is published yet; when hosting is chosen, publishing looks like:
+A release build publishes the pages for people using RI and leaves out the pages for RI's
+contributors: the decision log, the design notes, and these pages about the site. It is
+`docs/site/mkdocs.release.yml`, which inherits `mkdocs.yml`, lists the left-out folders in
+`exclude_docs`, and sets `extra.equine.release`:
 
 ```text
-.venv/bin/mike deploy -F docs/site/mkdocs.yml dev
-.venv/bin/mike deploy -F docs/site/mkdocs.yml --update-aliases 0.1 latest
-.venv/bin/mike set-default -F docs/site/mkdocs.yml latest
+.venv/bin/mkdocs build --strict -f docs/site/mkdocs.release.yml
 ```
+
+The hook takes the left-out pages out of the navigation, and out of every other page
+(`scripts/release.py`):
+
+- each **Related decisions** section;
+- each decision citation: `([P75](../design-notes/decisions.md#p75))` disappears with the
+  space or line break before it, and in parentheses that hold more, only the citation and
+  its comma go, so `(validation builds, [P24](...))` becomes `(validation builds)`;
+- any other link to a left-out page, which keeps its text;
+- anything between an `<!-- internal -->` line and an `<!-- /internal -->` line. Use these
+  markers around a sentence or list item that only makes sense with the left-out pages, such
+  as one that points to the coverage report. Development builds keep the content and drop the
+  marker lines.
+
+So write citations in parentheses, as above, and the sentence still reads well without
+them. Decision numbers inside code (header comments, RI's error messages) stay: they are
+what users see in the headers and at run time.
+
+## Versions
+
+The version selector lists the versions built by `scripts/build_versions.py`, each a full
+copy of the site in its own folder:
+
+- `dev`: the working tree, built with `mkdocs.yml` (internal pages included);
+- one release per minor version: the newest tag `vX.Y` or `vX.Y.Z`, built from a temporary
+  worktree of that tag with its own `mkdocs.release.yml`, as `X.Y`;
+- `latest`: a copy of the newest release, where the root of the folder sends visitors
+  (`dev` while there is no release).
+
+```text
+.venv/bin/python docs/site/scripts/build_versions.py                    # into docs/site/versions/
+.venv/bin/python docs/site/scripts/build_versions.py --tree-release 0.1 # also the working tree as release 0.1
+python3 -m http.server -d docs/site/versions 8000                        # http://127.0.0.1:8000
+```
+
+Each version is built with `site_url` set to `<--site-url>/<version>/`
+(`http://127.0.0.1:8000/` by default): the selector finds the current page in the version
+it switches to through that version's `sitemap.xml`, which needs absolute addresses. To
+publish, build with the address the folder will be served at, for example
+`--site-url https://docs.example.org/`, and upload the folder: its `versions.json` has the
+layout `mike` writes, so moving to `mike` later changes nothing for readers. The selector
+needs a server; it does not work from `file://`.
+
+Every run rebuilds every tag with the current toolchain (`requirements.txt`). If a newer
+toolchain stops building an old tag, publish that version's folder from an earlier run
+instead of rebuilding it.

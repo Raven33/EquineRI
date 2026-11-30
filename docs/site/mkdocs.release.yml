@@ -1,0 +1,16 @@
+# The release build of the site: the pages for people using RI, without the
+# pages for RI's contributors (the decision log, the design notes, the pages
+# about the site itself). hooks/equine_docs.py drops those pages from the nav
+# and takes out what refers to them (scripts/release.py). From the repository
+# root:
+#   .venv/bin/mkdocs build --strict -f docs/site/mkdocs.release.yml
+# Versions are built with scripts/build_versions.py (about/writing-pages.md).
+INHERIT: mkdocs.yml
+
+exclude_docs: |
+  design-notes/
+  about/
+
+extra:
+  equine:
+    release: true

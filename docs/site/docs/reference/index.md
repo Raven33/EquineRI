@@ -7,7 +7,9 @@ One page per public function, structure, or closely related group in RI. Every p
 3. **Example**: RI code taken from a source file that compiles.
 4. **The same in native code**: tabs with a canonical Vulkan and D3D12 version.
 5. **Rules and errors**: what RI checks and which error it reports.
+<!-- internal -->
 6. **Related decisions**: the design decisions behind it.
+<!-- /internal -->
 
 ## How names work
 
@@ -129,4 +131,6 @@ RI::Device device = RI::createDevice({.gpu = chosen});
 |---|---|
 | [`RI::setName`, `RI::cmdBeginMarker`, `RI::cmdEndMarker`](debugging.md) | Name objects and mark regions of command lists for debugging tools. |
 
+<!-- internal -->
 What is still missing is listed in the [coverage report](../about/coverage.md).
+<!-- /internal -->

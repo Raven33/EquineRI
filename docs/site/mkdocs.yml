@@ -3,10 +3,16 @@
 #   .venv/bin/mkdocs build --strict -f docs/site/mkdocs.yml     # output: docs/site/site/
 #   .venv/bin/mkdocs serve -f docs/site/mkdocs.yml               # live preview
 # The design documents in docs/*.md are not part of the site; CONTEXT.md is, as
-# the generated Design notes page.
+# the generated Design notes page. mkdocs.release.yml is the release build (no
+# internal pages); scripts/build_versions.py builds dev and every release with
+# the version selector. Both: about/writing-pages.md.
 
 site_name: EquineRI
 site_description: A research rendering interface over Vulkan and Direct3D 12.
+# Unset for a plain build. build_versions.py sets it to each version's URL: the
+# version selector finds the same page in another version through sitemap.xml,
+# which needs absolute URLs.
+site_url: !ENV EQUINE_DOCS_SITE_URL
 docs_dir: docs
 site_dir: site
 # Offline browsing from file:// needs plain .html links.

@@ -127,4 +127,8 @@ cmake --build --preset clang-debug
 ```
 
 The snippets are compiled, never run. D3D12 snippets are compiled only when the D3D12
-backend is on (Windows). To build this site itself, see [Writing pages](../about/writing-pages.md).
+backend is on (Windows).
+
+<!-- internal -->
+To build this site itself, see [Writing pages](../about/writing-pages.md).
+<!-- /internal -->

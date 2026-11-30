@@ -36,6 +36,7 @@ codemap.md
 # Documentation site (docs/site): Python venv, build output, generated files
 .venv/
 /docs/site/site/
+/docs/site/versions/
 /docs/site/generated/
 /docs/site/docs/design-notes/decisions.md
 /docs/site/docs/about/coverage.md

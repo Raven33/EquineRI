@@ -47,6 +47,9 @@ jobs:
       - name: Build the site
         run: mkdocs build --strict -f docs/site/mkdocs.yml
 
+      - name: Build the release site (no internal pages)
+        run: mkdocs build --strict -f docs/site/mkdocs.release.yml -d "$RUNNER_TEMP/site-release"
+
       - name: Upload the built site
         uses: actions/upload-artifact@v4
         with:

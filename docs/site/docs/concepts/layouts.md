@@ -91,7 +91,7 @@ A texture placed over memory previously used by another resource contains garbag
 
 ## Is this fast enough?
 
-Hiding layouts has a potential cost: on D3D12 and in Vulkan mode T, an attachment that shaders also read makes a round trip through its resting layout on every rendering section, which can trigger decompression work. Model A' was benchmarked in Milestone 3 against hand-written optimal transitions under a pass/fail rule fixed before measuring ([P79](../design-notes/decisions.md#p79)): at most 2% slower per realistic frame and 10% per pass (unless the difference is under 0.05 ms) on every tested GPU.
+Hiding layouts has a potential cost: on D3D12 and in Vulkan mode T, an attachment that shaders also read makes a round trip through its resting layout on every rendering section, which can trigger decompression work. Model A' was benchmarked against hand-written optimal transitions under a pass/fail rule fixed before measuring ([P79](../design-notes/decisions.md#p79)): at most 2% slower per realistic frame and 10% per pass (unless the difference is under 0.05 ms) on every tested GPU.
 
 It passes on every tested GPU ([P97](../design-notes/decisions.md#p97)): an NVIDIA RTX 3080 (D3D12, Vulkan `eUnified`), an AMD RDNA2 iGPU (D3D12, Vulkan mode T), and an AMD RDNA2 680M (Vulkan mode T), at both 1080p and 4K, with the realistic frame within +1.5% of hand-written transitions. One pass initially failed (AMD Vulkan reading a depth texture); that led to sampled depth textures resting in the fastest layout for sampling, with `eReadOnlyDepthSampling` reserved for textures sampled during a read-only depth section. Because mode G is never faster on AMD, mode T is chosen automatically when `VK_KHR_unified_image_layouts` is unavailable.
 

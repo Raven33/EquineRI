@@ -92,8 +92,7 @@ samplers (`samplerCount` slots, written with `writeSamplers`).
 === "Vulkan"
 
     Vulkan has no descriptor heap in its core API. RI emulates one using the layout DXC
-    generates for `ResourceDescriptorHeap[]` by default ([P94](../design-notes/decisions.md#p94),
-    D1):
+    generates for `ResourceDescriptorHeap[]` by default ([P94](../design-notes/decisions.md#p94)):
 
     - **set 0, binding 0** is one large array of **mutable descriptors**
       (`VK_EXT_mutable_descriptor_type`): each slot can hold any supported resource descriptor
