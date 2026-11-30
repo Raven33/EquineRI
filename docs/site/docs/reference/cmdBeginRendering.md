@@ -148,8 +148,8 @@ A read-only depth section, sampling the depth texture while testing against it:
 - Only one rendering section may be open at a time on a command list, and `cmdEndRendering`
   requires an open section (**programmer error** in validation builds on Vulkan, and in
   every build on D3D12).
-- An attachment placed over memory another resource used must be [discarded](cmdDiscard.md)
-  first (validation builds report this at `cmdBeginRendering`).
+- An attachment or a `resolveTo` target placed over memory another resource used must be
+  [discarded](cmdDiscard.md) first (validation builds report this at `cmdBeginRendering`).
 - In a read-only depth section, also set `stencilReadOnly` for formats with stencil, keep
   `load` (and `stencilLoad`) at `eLoad` so the attachment is not cleared, and use pipelines
   that do not write depth (validation builds report a depth-writing pipeline as a

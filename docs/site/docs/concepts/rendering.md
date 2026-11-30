@@ -80,9 +80,10 @@ and the section uses a read-only depth layout that allows both
 
 In a read-only depth section:
 
-- pipelines must not write depth (`DepthState::write` must be `false`). In validation builds,
-  setting a depth-writing pipeline is a **programmer error**: `cmdSetPipeline: the pipeline
-  writes depth, but the rendering section's depth is read-only (P75)`;
+- pipelines must not write depth (`DepthState::write` must be `false`, whatever `test` is).
+  In validation builds, setting a depth-writing pipeline is a **programmer error**:
+  `cmdSetPipeline: the pipeline writes depth, but the rendering section's depth is read-only
+  (P75)`;
 - keep the load operation at `eLoad` (the default): a read-only attachment is not cleared;
 - nothing is stored for the read-only aspects, whatever the store operation says;
 - shaders may sample the depth texture only if it has `TextureUsage::eReadOnlyDepthSampling`.

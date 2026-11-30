@@ -64,7 +64,8 @@ The `ResolveMode` enum selects how the samples of a pixel are combined: `eAverag
   `Stage::eDepthStencil` (depth) writes; their results are visible after the layout switch back
   to rest that RI records, like attachment writes.
 - A destination placed over memory that another resource previously used must be
-  [discarded](cmdDiscard.md) with `cmdDiscard` before the resolve.
+  [discarded](cmdDiscard.md) with `cmdDiscard` before the resolve. Validation builds report a
+  missing discard at `cmdResolve`, or at `cmdBeginRendering` for a `resolveTo` target.
 
 ## Related decisions
 

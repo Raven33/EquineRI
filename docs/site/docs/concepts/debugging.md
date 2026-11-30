@@ -1,3 +1,7 @@
+---
+symbols: [RI::gpuValidationEnabled]
+---
+
 # Debugging
 
 EquineRI provides debugging aids that range from always-on object names and command markers
@@ -55,7 +59,13 @@ an out-of-bounds buffer address. Validation builds therefore enable each backend
 GPU-instrumented checks by default: Vulkan **GPU-AV** (layer setting `gpuav_enable`) and
 D3D12 **GPU-based validation**. Errors are sent to the [error channel](error-channel.md) as
 programmer errors, and you can disable these GPU-side checks by setting
-`EQUINE_GPU_VALIDATION=0` in the environment.
+`EQUINE_GPU_VALIDATION=0` in the environment. `RI::gpuValidationEnabled()` reads that variable:
+it is `false` when the variable is `0` and `true` otherwise, in every build, so the checks run
+when it is `true` in a validation build. It matters for one limit: with GPU-AV on, Vulkan turns
+indirect level 2 off on NVIDIA, whose driver faults with both
+([P98](../design-notes/decisions.md#p98) (5)).
+
+--8<-- "generated/signatures/RI.gpuValidationEnabled.md"
 
 These checks add overhead: shaders are instrumented when pipelines are created, and device
 creation takes longer on Vulkan. Release builds omit all of them.

@@ -69,7 +69,9 @@ You can switch pipelines as often as needed within a command list. After switchi
 - In validation builds, a destroyed pipeline is a **programmer error**.
 - In a read-only depth section ([P75](../design-notes/decisions.md#p75)), a pipeline that
   writes depth is a **programmer error** in validation builds: `cmdSetPipeline: the pipeline
-  writes depth, but the rendering section's depth is read-only (P75)`.
+  writes depth, but the rendering section's depth is read-only (P75)`. A pipeline writes depth
+  whenever `depth.write` is `true`, even with `depth.test` off, since RI then tests with
+  `CompareOp::eAlways`.
 
 ## Related decisions
 

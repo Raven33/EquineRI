@@ -28,7 +28,7 @@ Other documents: `CONTEXT.md` (every decision, `P1`…, and why), `docs/Plan.md`
 | `tools/` | Measurement harnesses: `layout_bench/` (L1, P96, P97), `descriptor_bench/` (P94), `statistics_bench/` (statistics-query cost, P105). |
 | `cmake/` | The pinned DXC (`EquineDXC.cmake`, `equine_add_shaders`) and the Agility SDK (`EquineAgilitySDK.cmake`). |
 | `third_party/` | Pinned submodules: Vulkan-Headers, volk, SPIRV-Reflect, GLFW. |
-| `docs/site/` | The MkDocs site: `docs/` pages, `snippets/` (complete programs compiled with `-DEQUINE_BUILD_DOC_SNIPPETS=ON`), `scripts/` (header extraction, coverage, decision pages). |
+| `docs/site/` | The MkDocs site: `docs/` pages, `snippets/` (complete programs compiled with `-DEQUINE_BUILD_DOC_SNIPPETS=ON`), `scripts/` (header extraction, coverage, decision pages), `hooks/`, and `design/` (tools for the site's look). |
 
 ## 2. How a call travels
 

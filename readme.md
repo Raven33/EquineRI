@@ -3,7 +3,8 @@
 Research rendering interface over Direct3D 12 and Vulkan, with HLSL as the shading
 language. Bindless first. Successor to EquineEngineV2.
 
-Status: v1 implemented on both backends (`docs/Plan.md`). Start with `ARCHITECTURE.md` (layout,
+Status: v1 implemented on both backends (`docs/Plan.md`); a Metal backend is in progress on
+the branch `metal-backend`. Start with `ARCHITECTURE.md` (layout,
 call flow, rules, recipes), then `CONTEXT.md` for the decisions. `HANDOFF.md` gives the
 current state. The docs site has a [Vulkan and D3D12 to RI](docs/site/docs/concepts/glossary.md)
 conversion chart.
