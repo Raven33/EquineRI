@@ -18,7 +18,7 @@ Shaders for RI must be compiled with these DXC options
 
 | Option | Target | Why |
 |---|---|---|
-| `-T cs_6_6` (or newer) | both | shader model 6.6 or newer, for `ResourceDescriptorHeap[]` (bindless) |
+| `-T cs_6_6` (or newer) | both | shader profile (`cs_6_6`, `vs_6_6`, `ps_6_6`, ...): shader model 6.6 or newer, for `ResourceDescriptorHeap[]` (bindless) |
 | `-E main` | both | RI's entry point is `main` |
 | `-HV 2021` | both | compile as HLSL 2021 |
 | `-I <repository>/shaders` | both | finds `equine/root.hlsli` ([root data](root-data.md)) |
@@ -97,7 +97,7 @@ Neither pairs them by name. So the rules are:
 Values the GPU generates for the pixel shader (such as `SV_IsFrontFace` or `SV_SampleIndex`) are
 not outputs of the preceding stage and may be declared in any order.
 
-In validation builds, `createGraphicsPipeline` checks rules 2 and 3 on both backends
+In [validation builds](validation.md), `createGraphicsPipeline` checks rules 2 and 3 on both backends
 ([P101](../design-notes/decisions.md#p101)), matching values by semantic:
 
 ```text

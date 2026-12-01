@@ -43,7 +43,7 @@ RI::Device device = RI::createDevice({.gpu = chosen});
 
 | Page | What it is for |
 |---|---|
-| [`RI::allocateMemory`, `RI::freeMemory`](memory.md) | Memory blocks of the four kinds. |
+| [`RI::allocateMemory`, `RI::freeMemory`](memory.md) | Memory blocks for GPU-only, upload, GPU-upload, or readback use. |
 | [`RI::bufferRequirements`](bufferRequirements.md) | Size and alignment of a buffer before placing it. |
 | [`RI::createBuffer`, `RI::destroyBuffer`](buffer.md) | Buffers placed in memory, with usage flags. |
 
@@ -86,20 +86,20 @@ RI::Device device = RI::createDevice({.gpu = chosen});
 | [`RI::copyLayout` and texture copies](copies.md) | Copy texels between buffers and textures, or between two textures. |
 | [`RI::cmdBeginRendering`, `RI::cmdEndRendering`](cmdBeginRendering.md) | Rendering sections: attachments, load and store operations. |
 | [`RI::cmdSetViewport`, `RI::cmdSetScissor`, `RI::cmdSetStencilReference`](cmdSetViewport.md) | Override a rendering section's viewport, scissor, or stencil reference. |
-| [`RI::cmdDraw`](cmdDraw.md) | Draw vertices in a rendering section. |
-| [`RI::cmdExecuteIndirect`, level 2](indirect.md) | Run draws or dispatches whose arguments the GPU wrote into a buffer. |
+| [`RI::cmdDraw`, `RI::cmdDrawIndexed`, `RI::cmdDrawMesh`](cmdDraw.md) | Draw vertices, indexed geometry, or mesh shaders in a rendering section. |
+| [`RI::cmdExecuteIndirect`, `RI::cmdExecuteIndirectWithRootData`](indirect.md) | Run draws or dispatches whose arguments the GPU wrote into a buffer. |
 | [`RI::cmdDiscard`](cmdDiscard.md) | Reset a texture that takes over another resource's memory. |
 | [`RI::cmdResolve`, `resolveTo`](resolve.md) | Turn a multisampled texture into a single-sampled one. |
 | [`RI::cmdClearTexture`, `RI::cmdClearBuffer`](cmdClear.md) | Clear textures or buffers outside rendering sections. |
 | [`RI::cmdWriteSmallData`](cmdWriteSmallData.md) | A few values written into a buffer from the command list. |
-| [`RI::cmdWriteTimestamp`, `RI::cmdResolveQueries`, `RI::cmdResetQueries`](timestamps.md) | Measure GPU time. |
+| [`RI::cmdWriteTimestamp`, `RI::cmdResolveQueries`, `RI::cmdResetQueries`](timestamps.md) | Record GPU timestamps, and resolve or reset queries. |
 
 ## Queries
 
 | Page | What it is for |
 |---|---|
 | [`RI::createQueryPool`, `RI::destroyQueryPool`, `RI::resetQueries`](queryPool.md) | Pools of timestamp, occlusion, or pipeline-statistics queries. |
-| [`RI::cmdBeginQuery`, `RI::pipelineStatisticsLayout`](queries.md) | Occlusion and pipeline-statistics queries, and how to read their results. |
+| [`RI::cmdBeginQuery`, `RI::cmdEndQuery`, `RI::pipelineStatisticsLayout`](queries.md) | Occlusion, pipeline-statistics, and mesh-primitives queries, and how to read their results. |
 
 ## Submission
 

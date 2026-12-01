@@ -18,7 +18,8 @@ Step by step, `allocateMemory`:
    `allocateMemory(device, kind, size, &requirements)`), Vulkan instead picks a native memory
    type of `kind` that **suits that resource**, because some drivers allow certain resources
    only in a subset of a kind's memory types (for example, RADV allows
-   [indirect scratch](indirect.md) only in its 32-bit-addressable GPU memory types, P98). On D3D12, `forResource` has
+   [indirect scratch](indirect.md) only in its 32-bit-addressable GPU memory types,
+   [P98](../design-notes/decisions.md#p98)). On D3D12, `forResource` has
    no effect because resource heap tier 2 heaps hold any resource;
 2. allocates the block: `size` bytes on Vulkan (with `VK_MEMORY_ALLOCATE_DEVICE_ADDRESS_BIT` so
    buffers placed inside can have GPU addresses), or on D3D12 a heap whose size is
@@ -100,8 +101,9 @@ many resources in each, rather than allocating one block per resource.
   finished using them (after their [timeline point](../concepts/timeline.md)).
 - `freeMemory` resets `memory` to an empty struct. In validation builds, passing freed memory,
   default-constructed memory, or memory from another device is a **programmer error**.
-- In validation builds on Vulkan, placing a resource in memory whose native type it does not
-  allow is a **programmer error**. `requirements.kinds` lists the kinds that can hold the
+- On Vulkan, placing a resource in memory whose native type it does not allow is a
+  **programmer error** for a buffer (validation builds) and an **unsupported** error for a
+  texture (every build). `requirements.kinds` lists the kinds that can hold the
   resource; pass `&requirements` as the fourth argument to `allocateMemory` when the kind's
   default type does not fit.
 - On D3D12, the underlying heap size is `std::max<uint64>(size, 1)` rounded up to 4 MiB for

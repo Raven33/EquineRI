@@ -22,7 +22,9 @@ Helpers:
 
 `FrameRing`, `MemoryAllocator`, and `Profiler` store a pointer to the `Device` they were
 created with. Keep that `Device` alive and at the same address until you destroy those
-helpers.
+helpers. `SlotAllocator` similarly stores a pointer to the `Queue` passed to
+`createSlotAllocator`; keep that `Queue` alive and at the same address while the allocator
+is in use.
 
 Every helper belongs to the `EquineHelpersVulkan` or `EquineHelpersD3D12` static library,
 matching the backend you build (with `TypedCommands.hpp` provided as a header in the same

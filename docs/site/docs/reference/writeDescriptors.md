@@ -6,8 +6,8 @@ symbols: [RI::writeDescriptors, RI::DescriptorWrite, RI::Descriptor, RI::ReadVie
 
 ## What it does
 
-`RI::writeDescriptors(device, heap, writes)` writes a list of descriptors into slots of a resource
-`RI::DescriptorHeap`. Each `RI::DescriptorWrite` names a **slot** and a **descriptor**, which is
+`RI::writeDescriptors(device, heap, writes)` writes a list of descriptors into the resource slots of an
+[`RI::DescriptorHeap`](descriptorHeap.md). Each `RI::DescriptorWrite` names a **slot** and a **descriptor**, which is
 one of `RI::ReadView`, `RI::ReadWriteView`, `RI::ConstantBufferView`, or
 `RI::AccelerationStructureView` ([P87](../design-notes/decisions.md#p87); see
 [ray tracing](raytracing.md) for acceleration structures). `ReadView` and `ReadWriteView` name
@@ -146,8 +146,11 @@ Texture views:
   `Aspect::eDepth` or `Aspect::eStencil` (**programmer error** on Vulkan).
 - A `ReadWriteView` requires a format the GPU can store to; sRGB formats cannot be used
   (check [`formatSupported`](formatSupported.md) with `TextureUsage::eStorage`).
-- A view covering multiple layers is read as `Texture2DArray` (or `TextureCube` for a cube
-  texture), and a multisampled view is read as `Texture2DMS`.
+- A view of a multi-layer texture (`layers > 1`) is accessed as `Texture2DArray` or
+  `RWTexture2DArray`, a multisampled view as `Texture2DMS` (or `Texture2DMSArray` when
+  `layers > 1`), and a 3D texture view as `Texture3D` or `RWTexture3D`; for cube textures,
+  whole-cube `ReadView`s read as `TextureCube` or `TextureCubeArray`, while partial views and
+  `ReadWriteView`s use 2D arrays (see [shapes](texture.md#shapes)).
 
 Also:
 

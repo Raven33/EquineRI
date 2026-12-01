@@ -2,17 +2,18 @@
 
 ## What it does
 
-`<RI/Helpers/FrameRing.hpp>` provides `RI::Helpers::FrameRing`, which keeps `framesInFlight`
-`CommandList` objects (`2` by default) and cycles through them so the CPU can record frame `n + 1`
-while the GPU executes frame `n` ([P20](../design-notes/decisions.md#p20)).
+`<RI/Helpers/FrameRing.hpp>` provides `RI::Helpers::FrameRing`. `createFrameRing(device, framesInFlight)`
+creates a ring with `framesInFlight` `CommandList` objects (`2` by default) and cycles through
+them so the CPU can record frame `n + 1` while the GPU executes frame `n` ([P20](../design-notes/decisions.md#p20)).
 
 - `beginFrame` waits on `device.graphicsQueue` only if the next `CommandList` is still in flight
   on the GPU, resets it, begins recording, and returns a reference to it.
 - `endFrame` ends recording, submits the `CommandList` on `device.graphicsQueue`, advances to the
   next slot, and returns the submission's `TimelinePoint`.
-- `frameIndex(ring)` returns the current slot index (`0` to `framesInFlight - 1`). Use it to pick
-  your per-frame copy of data that the CPU writes while the GPU may still be reading an earlier
-  frame's copy (such as upload buffers or root data arrays).
+- `frameIndex(ring)` returns the current slot index (`0` to `framesInFlight - 1`) while recording
+  a frame. Use it between `beginFrame` and `endFrame` to pick your per-frame copy of data that
+  the CPU writes while the GPU may still be reading an earlier frame's copy (such as upload
+  buffers or root data arrays).
 
 Acquiring and presenting swapchain images remain your responsibility
 ([swapchain](../reference/swapchain.md)).

@@ -68,7 +68,7 @@ frequency; D3D12 reports the queue's frequency directly. Because RI v1 has only 
 
 ## Other queries and the profiler
 
-Occlusion and pipeline-statistics queries use the same pools: see
+Occlusion and counter queries also use `QueryPool` (with one `QueryType` per pool): see
 [queries](../reference/queries.md). The [profiler helper](../helpers/profiler.md) measures
 named, nested scopes with timestamps ([P51](../design-notes/decisions.md#p51)).
 

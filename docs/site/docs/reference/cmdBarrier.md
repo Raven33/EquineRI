@@ -27,7 +27,7 @@ stage-to-stage barriers.
 | `ePixel` | pixel shaders |
 | `eRenderTarget` | color attachment reads and writes |
 | `eDepthStencil` | depth and stencil tests and writes |
-| `eAccelerationStructure` | acceleration structure builds, updates, and compactions (requires `DeviceLimits::rayTracing`) |
+| `eAccelerationStructure` | acceleration structure builds and updates (requires `DeviceLimits::rayTracing`) |
 | `eAll` | every stage |
 
 A barrier names no resource and changes no image layout: textures stay in their resting layout

@@ -9,11 +9,13 @@ symbols: [RI::writeSamplers, RI::SamplerWrite, RI::SamplerDesc, RI::Filter, RI::
 `RI::writeSamplers(device, heap, writes)` writes **sampler descriptions** into the heap's
 **sampler** slots ([P87](../design-notes/decisions.md#p87)). Each `RI::SamplerWrite` names a slot
 and a `RI::SamplerDesc`. There is no sampler object to create or destroy: you write the
-description where shaders read it.
+description where shaders read it, and writes take effect immediately with no separate commit
+step.
 
-A `DescriptorHeap` holds two heaps with separate slot numbers: `writeDescriptors` fills the
-resource heap (`ResourceDescriptorHeap[i]` in HLSL), and `writeSamplers` fills the sampler
-heap (`SamplerDescriptorHeap[i]`). Create the heap with `samplerCount` slots.
+A [`DescriptorHeap`](descriptorHeap.md) holds two heaps with separate slot numbers:
+[`writeDescriptors`](writeDescriptors.md) fills the resource heap (`ResourceDescriptorHeap[i]`
+in HLSL), and `writeSamplers` fills the sampler heap (`SamplerDescriptorHeap[i]`). Create the
+heap with `samplerCount` slots.
 
 `SamplerDesc`:
 

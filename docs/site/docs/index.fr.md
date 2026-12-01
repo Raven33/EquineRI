@@ -7,12 +7,13 @@ contrôle qu'offre une API native ([P1](design-notes/decisions.md#p1)).
 { .chapo }
 
 !!! info "État d'avancement"
-    La conception et la première version (v1) sont implémentées
-    sur les deux backends : GPU et devices, mémoire et buffers placés, tas de descripteurs
-    bindless, pipelines de calcul et graphiques avec données racine, textures et sections
-    de rendu, listes de commandes, barrières, soumission avec points de timeline,
-    swapchain, exécution indirecte, requêtes, ray tracing en ligne, work graphs (D3D12
-    uniquement), accès natif et aides optionnelles. Commencez par
+    L'API v1 est implémentée sur Vulkan et D3D12 : GPU et devices, mémoire et buffers
+    placés, textures et vues, tas de descripteurs bindless et samplers, pipelines de
+    calcul, graphiques et mesh avec données racine, listes de commandes, barrières,
+    sections de rendu, résolutions, effacements, copies, soumission avec points de
+    timeline, exécution indirecte, swapchains, ray tracing en ligne, requêtes et
+    horodatages, débogage, sections natives et import d'objets, work graphs D3D12 et
+    aides optionnelles. Commencez par
     [votre premier dispatch de calcul](getting-started/first-compute.md). Chaque
     fonctionnalité reçoit sa page ici au moment où elle est implémentée : une fonctionnalité
     n'est pas terminée tant que sa page n'existe pas.
@@ -70,6 +71,7 @@ manière directe de le faire avec l'API native seule.
   réglage de votre système.
 - **Langue** : l'icône en forme de globe change de langue.
 - **Version** : une fois les versions publiées, un sélecteur à côté du titre bascule entre
-  `latest` (la dernière version publiée) et `dev` (la branche de développement).
+  `latest` (la dernière version publiée), chaque version antérieure par son numéro, et `dev`
+  (la branche de développement).
 - **Hors ligne** : le site généré fonctionne sans serveur. Ouvrez directement
   `docs/site/site/index.html` dans votre navigateur.

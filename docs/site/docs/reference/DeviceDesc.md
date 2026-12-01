@@ -15,7 +15,7 @@ value, so new fields can be added later without breaking existing code
 `RI::Device` is the struct `createDevice` returns. It has three public fields and an
 `internal` field that holds the backend's private state (never read or modify `internal`):
 
-- `gpu`: a fresh [`RI::Gpu`](listGpus.md) description of the GPU the device runs on, read
+- `gpu`: a fresh [`RI::Gpu`](Gpu.md) description of the GPU the device runs on, read
   during device creation.
 - `limits`: what this device allows (see [`RI::DeviceLimits`](DeviceLimits.md)).
 - `graphicsQueue`: the queue you submit command lists to (see [`RI::submit`](submit.md)). It

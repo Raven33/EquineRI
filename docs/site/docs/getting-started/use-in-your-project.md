@@ -88,7 +88,7 @@ equine_deploy_agility_sdk(my_app)   # copies the runtime to <exe dir>/D3D12/
 ```
 
 If either step is missing, Windows loads the system D3D12 runtime instead of the pinned
-Agility SDK, which can cause `listGpus` to return no GPUs. In that case, `listGpus` prints
+Agility SDK, which can cause `listGpus` to return no GPUs. Either way, `listGpus` prints
 `[EquineRI] Agility SDK not loaded …` to `stderr`, naming the missing step.
 
 ## Next

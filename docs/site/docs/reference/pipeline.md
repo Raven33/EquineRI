@@ -96,8 +96,8 @@ The bytecode is only read during the call; you may free it afterwards.
 - the shader declares a resource at a register or binding (`declared resources are not supported
   yet; reach resources through ResourceDescriptorHeap[]`,
   [P30](../design-notes/decisions.md#p30));
-- Vulkan: `SamplerDescriptorHeap` is at set 0, binding 1 (DXC's default); compile the shader
-  with `-fvk-bind-sampler-heap 0 1`.
+- Vulkan: `SamplerDescriptorHeap` is at set 0, binding 1 (DXC's default) instead of set 1,
+  binding 0; compile the shader with `-fvk-bind-sampler-heap 0 1` (binding 0, set 1).
 
 **Unsupported** error, in every build: the shader's root data is larger than
 `device.limits.maxRootDataSize` ([P44](../design-notes/decisions.md#p44)).

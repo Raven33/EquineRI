@@ -27,18 +27,20 @@ and AMD-only).
   `GraphInput::entry`.
 - `RI::bindWorkGraphMemory(device, graph, backing, offset, size)` binds a range of a
   `BufferUsage::eReadWrite` buffer as the graph's backing memory (`offset` must be a multiple
-  of 8 bytes, and `size` must be at least `graph.backing.minSize`). That range **belongs to
-  the graph** until you call `bindWorkGraphMemory` again or destroy the graph: do not place
-  other data in it. RI initializes the backing memory immediately with an internal submission
-  that waits on the CPU for completion (similar to a new texture's initial layout transition).
+  of 8 bytes, and `size` must be at least `graph.backing.minSize`; giving up to `maxSize` can
+  be faster). That range **belongs to the graph** until you call `bindWorkGraphMemory` again
+  or destroy the graph with `RI::destroyWorkGraph(device, graph)`: do not place other data in
+  it. RI initializes the backing memory immediately with an internal submission that waits on
+  the CPU for completion (similar to a new texture's initial layout transition).
 - `RI::cmdSetWorkGraph(cmd, graph)` binds the graph on a command list; subsequent
-  `RI::cmdSetRootData` calls supply root data to its nodes.
+  [`RI::cmdSetRootData`](cmdSetRootData.md) calls supply root data to its nodes.
 - `RI::cmdDispatchGraph(cmd, inputs)` launches the graph with CPU-side records (which are
   copied into the command list): pass one `GraphInput` for a single entry node, or several for
   multiple entry nodes.
 - `RI::cmdDispatchGraphIndirect(cmd, inputAddress, multiNode)` launches the graph from
-  GPU-written input at `inputAddress` using D3D12's `D3D12_NODE_GPU_INPUT` layout (when
-  `multiNode` is `false`) or `D3D12_MULTI_NODE_GPU_INPUT` layout (when `multiNode` is `true`).
+  GPU-written input at `inputAddress` (a GPU address such as `buffer.gpuAddress + offset`)
+  using D3D12's `D3D12_NODE_GPU_INPUT` layout (when `multiNode` is `false`) or
+  `D3D12_MULTI_NODE_GPU_INPUT` layout (when `multiNode` is `true`).
 
 **Why a bind, and not a flag per call:** D3D12 requires the backing memory to be initialized
 before a graph first uses it, and again after anything else has used that memory. Because RI
@@ -99,15 +101,15 @@ RI::cmdDispatchGraph(cmd, {&input, 1});
   `RI::createWorkGraph` reports an **unsupported** error.
 - Passing an unknown node name or `arrayIndex` to `RI::workGraphEntry` reports a
   **programmer error**.
-- Set a descriptor heap with `RI::cmdSetHeap` before calling `RI::cmdSetWorkGraph`, as before
-  a pipeline (checked in validation builds).
+- Set a descriptor heap with [`RI::cmdSetHeap`](cmdSetHeap.md) before calling
+  `RI::cmdSetWorkGraph`, as before a pipeline (checked in validation builds).
 - In `RI::bindWorkGraphMemory`, the backing buffer must have `BufferUsage::eReadWrite` and
   `size` must be at least `graph.backing.minSize` bytes (**programmer error** otherwise); in
   validation builds, RI also checks that `offset` is a multiple of 8 bytes and that
   `[offset, offset + size)` fits in the buffer.
 - Calling `RI::cmdSetWorkGraph` before `RI::bindWorkGraphMemory` is a **programmer error**.
 - Because `RI::cmdSetWorkGraph` replaces the command list's compute pipeline state, call
-  `RI::cmdSetPipeline` again before recording ordinary compute dispatches.
+  [`RI::cmdSetPipeline`](cmdSetPipeline.md) again before recording ordinary compute dispatches.
 - Node-local root arguments and graphs with several programs are not modelled yet; use
   [native access](../native/index.md).
 

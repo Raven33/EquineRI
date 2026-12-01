@@ -14,8 +14,9 @@ buffer). RI names descriptor types by how the shader accesses them
 | `RI::ReadWriteView` | `RWStructuredBuffer`, `RWByteAddressBuffer` | UAV | storage buffer |
 | `RI::ConstantBufferView` | `ConstantBuffer<T>` | CBV | uniform buffer |
 
-`ReadView` and `ReadWriteView` can also hold a `TextureView`, and samplers have their own
-heap slots; both are covered on the [textures](textures.md) page.
+`ReadView` and `ReadWriteView` can also hold a `TextureView` (covered on the
+[textures](textures.md) page), and samplers have their own heap slots (covered in
+[`writeSamplers`](../reference/writeSamplers.md)).
 
 ## Bindless: one heap, slots you choose
 
@@ -48,8 +49,9 @@ of RI.
 ```
 
 A `DescriptorHeap` is a pair of arrays, matching D3D12's two shader-visible heap types: one
-array for resource views (`resourceCount` slots, written with `writeDescriptors`) and one for
-samplers (`samplerCount` slots, written with `writeSamplers`).
+array for resource views (`resourceCount` slots, written with `writeDescriptors`,
+`ResourceDescriptorHeap` in HLSL) and one for samplers (`samplerCount` slots, written with
+`writeSamplers`, `SamplerDescriptorHeap` in HLSL).
 
 ## Rules
 
@@ -72,7 +74,7 @@ samplers (`samplerCount` slots, written with `writeSamplers`).
       `stride == 0`), a non-zero `size` that is a multiple of the element size, and
       `[offset, offset + size)` must fit within the buffer;
     - `ConstantBufferView` ranges must have an `offset` that is a multiple of **256 bytes**;
-      their `size` is rounded up to the next multiple of 256 bytes, and `[offset, offset +
+      their `size` is rounded up to a multiple of 256 bytes, and `[offset, offset +
       roundedSize)` must fit within the buffer.
 - **Slots are checked** in validation builds: writing to a slot at or past `resourceCount` (or
   `samplerCount` for samplers) is reported as a programmer error (on D3D12, an unchecked write

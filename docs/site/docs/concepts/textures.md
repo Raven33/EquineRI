@@ -18,7 +18,7 @@ In RI, a texture is created like a buffer: you describe it, ask how much memory 
 --8<-- "snippets/ri/textures.cpp:create-textures"
 ```
 
-Call [`textureRequirements`](../reference/textureRequirements.md) to get the size, alignment, and compatible memory kinds for a texture; on today's GPUs, only `eGPU` memory can hold a texture.
+Call [`textureRequirements`](../reference/textureRequirements.md) to get the size, alignment, and compatible memory kinds for a texture; in practice, textures usually fit only `eGPU` memory (on D3D12, `eGPU` is the only kind allowed).
 
 ## Usage flags
 

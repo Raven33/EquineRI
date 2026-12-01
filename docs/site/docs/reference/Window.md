@@ -60,7 +60,7 @@ native handles.
 - On D3D12, only `WindowSystem::eWin32` with a non-null `handle` (`HWND`) is supported; other
   window systems or a null `handle` report `ErrorCategory::eUnsupported`.
 - On Vulkan, all four `WindowSystem` values are supported if the Vulkan loader provides the
-  corresponding surface creation function; otherwise `createSwapchain` reports
+  corresponding surface creation function; otherwise RI reports
   `ErrorCategory::eUnsupported`.
 
 ## Related decisions

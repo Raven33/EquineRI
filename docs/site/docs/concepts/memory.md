@@ -10,13 +10,16 @@ In many engines, "create a buffer" also finds memory for it. RI splits this in t
 
 A buffer owns no memory; it is a view of part of a block. This lets you write your own
 allocator (one large block, sub-allocated however you like), and place two resources at the
-same offset when they are never used at the same time (*aliasing*). A separate helper built on
-these two calls allocates memory for each buffer automatically
+same offset when they are never used at the same time (*aliasing*; for textures, see
+[Textures](textures.md)). A separate [memory allocator helper](../helpers/allocators.md) built on
+these two calls sub-allocates memory blocks for buffers and textures automatically
 ([P41](../design-notes/decisions.md#p41)).
 
 To place a buffer you need its size and alignment, which depend on the GPU and the usage:
 [`RI::bufferRequirements`](../reference/bufferRequirements.md) gives both. Every buffer fits
-every available memory kind, so you never have to match buffers to memory types.
+every available memory kind, though on Vulkan a few usages (such as indirect scratch) may need
+`allocateMemory`'s `forResource` parameter to pick a compatible native type. Textures, by
+contrast, usually fit `eGPU` only (see [`RI::textureRequirements`](../reference/textureRequirements.md)).
 
 ```cpp
 --8<-- "snippets/ri/compute.cpp:requirements"
@@ -75,8 +78,8 @@ offset`). There is no map or unmap call, and no flush or invalidate: RI chooses 
 
 Two rules:
 
-- **Upload memory is write-only in practice.** Reading it from the CPU works but is very slow
-  (it is uncached).
+- **Upload memory (`eUpload` and `eGPUUpload`) is write-only in practice.** Reading it from the
+  CPU works, but it is uncached and very slow.
 - **Read GPU results only after the timeline point** of the work that wrote them
   ([Timeline points](timeline.md)). RI makes the GPU's writes visible to the CPU at that
   point on both backends.

@@ -35,7 +35,7 @@ in commands recorded later.
 | `Stage::ePixel` | pixel shaders |
 | `Stage::eRenderTarget` | color attachment reads and writes in a rendering section, and color resolves |
 | `Stage::eDepthStencil` | depth and stencil tests and writes in a rendering section, and depth/stencil resolves |
-| `Stage::eAccelerationStructure` | acceleration structure builds, updates, and compactions (requires `DeviceLimits::rayTracing`) |
+| `Stage::eAccelerationStructure` | acceleration structure builds and updates (requires `DeviceLimits::rayTracing`) |
 | `Stage::eAll` | every stage |
 
 Stages combine with `|`.
@@ -108,7 +108,7 @@ results**. You never write a barrier to the CPU.
     |---|---|
     | `eCopy` | `VK_PIPELINE_STAGE_2_ALL_TRANSFER_BIT` |
     | `eCompute` | `VK_PIPELINE_STAGE_2_COMPUTE_SHADER_BIT` |
-    | `eIndirect` | `VK_PIPELINE_STAGE_2_DRAW_INDIRECT_BIT` (plus `VK_PIPELINE_STAGE_2_COMMAND_PREPROCESS_BIT_EXT` when `DeviceLimits::generatedCommands` is supported) |
+    | `eIndirect` | `VK_PIPELINE_STAGE_2_DRAW_INDIRECT_BIT` (plus `VK_PIPELINE_STAGE_2_COMMAND_PREPROCESS_BIT_EXT` when `DeviceLimits::indirectRootData` is `true`) |
     | `eVertex` | `VK_PIPELINE_STAGE_2_PRE_RASTERIZATION_SHADERS_BIT` |
     | `ePixel` | `VK_PIPELINE_STAGE_2_FRAGMENT_SHADER_BIT` |
     | `eRenderTarget` | `VK_PIPELINE_STAGE_2_COLOR_ATTACHMENT_OUTPUT_BIT` |

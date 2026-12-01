@@ -14,12 +14,16 @@ symbols: [RI::cmdSetPipeline]
 again before drawing, and after a draw you must set a compute pipeline again before
 dispatching.
 
-The call also updates the active pipeline layout (the root signature on D3D12, and rebinding the
-descriptor heap sets on Vulkan when the layout changes) and records the pipeline's
-`rootDataSize` so [`cmdSetRootData`](cmdSetRootData.md) can validate the size.
+The call also updates the active pipeline layout when it changes (setting the root signature on
+D3D12, or rebinding the descriptor heap sets on Vulkan) and records the pipeline's
+`rootDataSize` so [`cmdSetRootData`](cmdSetRootData.md) can validate the size. For a graphics pipeline, it also
+applies the pipeline's `stencil.reference` unless
+[`cmdSetStencilReference`](cmdSetViewport.md) has already overridden it in the current
+rendering section ([P104](../design-notes/decisions.md#p104)).
 
 You can switch pipelines as often as needed within a command list. After switching, call
-[`cmdSetRootData`](cmdSetRootData.md) again, because each pipeline expects its own root data.
+[`cmdSetRootData`](cmdSetRootData.md) again if the new pipeline uses root data, because each
+pipeline expects its own root data.
 
 ## Signature
 
@@ -80,3 +84,5 @@ You can switch pipelines as often as needed within a command list. After switchi
 - [P70](../design-notes/decisions.md#p70): RI rebinds its implicit state (heap sets) when the
   layout changes.
 - [P94](../design-notes/decisions.md#p94): heap before pipeline.
+- [P104](../design-notes/decisions.md#p104): `cmdSetPipeline` applies the pipeline's
+  `stencil.reference` unless `cmdSetStencilReference` has overridden it in the section.

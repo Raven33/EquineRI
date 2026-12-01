@@ -34,7 +34,7 @@ Features RI v1 does not have at all, with what to do instead, are listed at the 
 | `VK_IMAGE_TYPE_3D`, `CUBE_COMPATIBLE` | `TEXTURE3D`, `TEXTURECUBE` views | `TextureShape::e3D`, `eCube` | Cubes are 6 layers per cube; views of whole cubes read as cubes ([shapes](../reference/texture.md#shapes)). |
 | `VkImageView` | SRV / UAV / RTV / DSV | [`RI::TextureView`](../reference/view.md) | One view object; RI makes the RTV/DSV descriptors it needs ([P73](../design-notes/decisions.md#p73)). |
 | Dedicated allocation | Committed resource | — | Not in RI; allocate an `RI::Memory` block for that single resource. |
-| Sparse binding | Reserved resources | — | Not in v1 (F1). |
+| Sparse binding | Reserved resources | — | Not in v1. |
 
 ## Descriptors and binding
 
@@ -93,7 +93,7 @@ Features RI v1 does not have at all, with what to do instead, are listed at the 
 | `vkCmdDrawMeshTasksEXT` | `DispatchMesh` | `cmdDrawMesh` | |
 | `vkCmdDispatch` | `Dispatch` | [`cmdDispatch`](../reference/cmdDispatch.md) | |
 | `vkCmdClearColorImage`, `vkCmdFillBuffer` | `Clear*View` | [`cmdClearTexture`, `cmdClearBuffer`](../reference/cmdClear.md) | No heap slot needed ([P65](../design-notes/decisions.md#p65)). |
-| Viewport y-down (Vulkan) | Viewport y-up | — | Clip space is y-up on both: RI flips Vulkan's viewport. |
+| Clip space y-down (Vulkan) | Clip space y-up | — | Clip space is y-up on both: RI flips Vulkan's viewport. |
 
 ## Copies, queries, indirect
 

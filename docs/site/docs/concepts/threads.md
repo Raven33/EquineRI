@@ -39,15 +39,16 @@ for (const Kernel &kernel : kernels) {
 
 The helpers are not thread-safe either. Use one
 [`ShaderCompiler`](../helpers/shader-compiler.md) per thread; several compilers may exist at
-once so worker threads can compile shaders in parallel. The memory and slot allocators,
-transfers, frame ring, and profiler call device-thread RI functions, so they must run on the
-device thread.
+once so worker threads can compile shaders in parallel. The memory allocator, transfers,
+frame ring, and profiler call device-thread RI functions, so they must run on the device
+thread; each slot allocator only calls `isReached`, though it is not thread-safe either and
+must be used by only one thread at a time.
 
 ## What is checked
 
-In validation builds, every call outside the any-thread list checks that it runs on the device
-thread. Calling one from any other thread triggers a **programmer error** that names the call
-and both threads:
+In [validation builds](validation.md), every call outside the any-thread list checks that it
+runs on the device thread. Calling one from any other thread triggers a
+[**programmer error**](error-channel.md) that names the call and both threads:
 
 ```text
 [EquineRI] programmer error: createCommandList: called from thread 140213, but the device thread

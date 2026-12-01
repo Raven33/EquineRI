@@ -26,7 +26,8 @@ the headers, the [decision log](../design-notes/decisions.md), and the
 `python3 docs/site/scripts/generate.py` (standard library only).
 
 The built site works offline: open `docs/site/site/index.html` in a browser. The version
-selector only appears on a site published with `mike` (see [Versions](#versions)).
+selector only appears when multiple versions are built and served over HTTP (see
+[Versions](#versions)).
 
 ## Where things are
 

@@ -12,7 +12,9 @@ bytes between buffers.
 
 `RI::createBuffer(device, memory, offset, desc)` creates a buffer of `desc.size` bytes
 **placed** in `memory` at `offset` ([P31](../design-notes/decisions.md#p31)). It allocates
-no device memory itself; the buffer's bytes live inside `memory`.
+no device memory itself; the buffer's bytes live inside `memory`. Query the required size,
+alignment, and allowed memory kinds first with
+[`RI::bufferRequirements`](bufferRequirements.md).
 `RI::destroyBuffer(device, buffer)` destroys the buffer without freeing `memory`.
 
 The returned `RI::Buffer` exposes public fields you can read directly:
@@ -31,7 +33,7 @@ unused flags can reduce performance on some GPUs.
 | `eRead` | write a [`ReadView`](writeDescriptors.md) (`StructuredBuffer`, `ByteAddressBuffer`) | `STORAGE_BUFFER` | - |
 | `eReadWrite` | write a [`ReadWriteView`](writeDescriptors.md) (`RWStructuredBuffer`, `RWByteAddressBuffer`) | `STORAGE_BUFFER` | `ALLOW_UNORDERED_ACCESS` |
 | `eConstant` | write a [`ConstantBufferView`](writeDescriptors.md) (`ConstantBuffer<T>`) | `UNIFORM_BUFFER` | - |
-| `eCopySrc` / `eCopyDst` | copy from or to the buffer ([`cmdCopyBuffer`](cmdCopyBuffer.md)) | `TRANSFER_SRC` / `TRANSFER_DST` | - |
+| `eCopySrc` / `eCopyDst` | copy from or to the buffer ([`cmdCopyBuffer`](cmdCopyBuffer.md), [copies](copies.md)); `eCopyDst` also enables [`cmdClearBuffer`](cmdClear.md), [`cmdWriteSmallData`](cmdWriteSmallData.md), and [`cmdResolveQueries`](queries.md) | `TRANSFER_SRC` / `TRANSFER_DST` | `ALLOW_UNORDERED_ACCESS` for `eCopyDst` in `eGPU` / `eGPUUpload` |
 | `eIndirect` | read indirect arguments or counts from it ([indirect](indirect.md)) | `INDIRECT_BUFFER` | - |
 | `eIndex` | bind it as an index buffer ([`cmdDrawIndexed`](cmdDraw.md)) | `INDEX_BUFFER` | - |
 | `eAccelerationStructureInput` | pass vertices, indices, or instances to an acceleration-structure build ([raytracing](raytracing.md)) | `ACCELERATION_STRUCTURE_BUILD_INPUT_READ_ONLY_KHR` | - |
@@ -109,8 +111,10 @@ Writing through a mapped buffer:
 
 - `offset` must be a multiple of the alignment returned by
   [`bufferRequirements`](bufferRequirements.md), and the required `size` starting at `offset`
-  must fit inside `memory`. In validation builds, violating either rule or passing a freed
-  `RI::Memory` is a **programmer error**.
+  must fit inside `memory`. On Vulkan, `memory`'s native type must also allow the buffer (pass
+  `&requirements` to [`allocateMemory`](memory.md) when the kind's default type does not). In
+  validation builds, violating any of these rules or passing a freed `RI::Memory` is a
+  **programmer error**.
 - On Vulkan, `BufferUsage::eAccelerationStructureInput` requires `DeviceLimits::rayTracing`,
   and `BufferUsage::eIndirectScratch` requires `DeviceLimits::indirectRootData`; calling
   `createBuffer` without the required feature reports an **unsupported** error.

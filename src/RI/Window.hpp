@@ -1,8 +1,8 @@
 #pragma once
 
 // A window as the operating system knows it (CONTEXT.md P43): plain OS handles,
-// never native graphics objects. RI creates no window; the user (or the GLFW
-// window helper) creates it and passes its handles when creating a swapchain.
+// never native graphics objects. RI creates no window; the user creates it
+// and passes its handles when creating a swapchain.
 // Also the portable swapchain descriptions (P43, P63, P64).
 
 #include <RI/Textures.hpp>

@@ -73,10 +73,10 @@ therefore shows the GPU's writes, just as on D3D12 without a barrier
   point and call [`resetCommandList`](commandList.md) first.
 - Record commands only between `cmdBegin` and `cmdEnd`, and submit only after `cmdEnd`.
 - Call `cmdBegin` and `cmdEnd` on the [device thread](../concepts/threads.md).
-- Close any open marker regions (`cmdEndMarker`) and rendering section (`cmdEndRendering`)
-  before calling `cmdEnd`. In validation builds, leaving a marker region open (or an open
-  rendering section on Vulkan), calling on a destroyed list, or calling from another thread
-  reports a **programmer error**.
+- Close any open marker regions ([`cmdEndMarker`](debugging.md)) and rendering section
+  ([`cmdEndRendering`](cmdBeginRendering.md)) before calling `cmdEnd`. In validation builds,
+  leaving a marker region open (or an open rendering section on Vulkan), calling `cmdBegin` on
+  a destroyed list, or calling from another thread reports a **programmer error**.
 - A failing native call (for example, running out of memory while closing) reports through
   the [error channel](../concepts/error-channel.md).
 

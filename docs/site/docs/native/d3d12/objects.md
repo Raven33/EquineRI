@@ -90,8 +90,9 @@ the texture to `restingLayout` before RI uses it again.
 
 - Do not call `Release` on a borrowed pointer unless you called `AddRef` on it first.
 - If you record native commands directly on `RI::D3D12::native(cmd)` between RI commands, leave
-  the state RI relies on unchanged: the descriptor heaps, root signature, pipeline state, and root
-  constants. Commands that bind no state (such as copies, `WriteBufferImmediate`, queries, and
+  the state RI relies on unchanged: the descriptor heaps, root signature, pipeline state, root
+  constants, primitive topology, and (inside a rendering section) the viewport, scissor, and
+  stencil reference. Commands that bind no state (such as copies, `WriteBufferImmediate`, queries, and
   debug markers) are safe on their own. If your native commands change state or texture layouts,
   wrap them in a [native section](../sections.md) (`beginNative` / `endNative`) so RI saves and
   restores its state ([P27](../../design-notes/decisions.md#p27),

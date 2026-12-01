@@ -24,7 +24,7 @@ no window; you create the window yourself and pass its OS handles as an [`RI::Wi
 - Each frame, `RI::acquire(device, swapchain)` returns the **screen texture** (an `RI::Texture`
   with usage `TextureUsage::eRenderTarget | TextureUsage::eCopyDst`, plus
   `TextureUsage::eStorage` if `desc.storage` is set), blocking if no image is free. Draw into
-  it like any texture, submit your work to the graphics queue, and call
+  it like any texture, submit your work to the graphics queue (`device.graphicsQueue`), and call
   `RI::present(queue, swapchain)`. You do not need to track an image index or copy from a
   separate render target.
 - `RI::resizeSwapchain(device, swapchain, width, height)` waits for the GPU to finish pending
@@ -88,9 +88,12 @@ waits; waiting on a single command list each frame is the simplest correct loop.
   completely before presenting.
 - **Compute writes to the screen are not portable** ([P64](../design-notes/decisions.md#p64)):
   `RI::screenStorageSupported(device, window, format)` reports whether `desc.storage` (usage
-  `TextureUsage::eStorage`) is supported. D3D12 never allows it. To write the screen from
+  `TextureUsage::eStorage`) is supported. D3D12 never allows it, reporting
+  `ErrorCategory::eUnsupported` if `desc.storage` is set. To write the screen from
   compute on every backend, write into a normal texture and [copy](copies.md) it into the
   screen texture.
+- Call all swapchain functions on the [device thread](../concepts/threads.md) (the thread that
+  called `createDevice`).
 - Call `acquire` and `present` in pairs: calling `acquire` twice without `present`, or calling
   `present` without a matching `acquire`, reports `ErrorCategory::eProgrammerError`.
 - Passing a format, color space, or present mode that the window does not support to

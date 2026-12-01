@@ -89,8 +89,8 @@ On Windows, use `clangcl-debug` instead of `clang-debug`. The tests come in two 
 
 - **GPU-free tests** (`ri.*`): test the error channel, validation checks, and DXIL parsing.
   They run anywhere, including machines without a GPU.
-- **GPU tests** (`vk.*`, `d3d12.*`): list GPUs and create devices on your real GPU. They
-  carry the `gpu` label, so you can skip them with:
+- **GPU tests** (`vk.*`, `d3d12.*`, `sample.compute_readback.*`): run the backend tests
+  and sample on your real GPU. They carry the `gpu` label, so you can skip them with:
 
 ```text
 ctest --preset clang-debug -LE gpu
@@ -114,7 +114,9 @@ target_link_libraries(my_app PRIVATE EquineVulkanBackend)   # or EquineD3D12Back
 `<RI/RI.hpp>` makes `RI::` name the backend you linked ([P90](../design-notes/decisions.md#p90)).
 Code that should run on both backends is compiled twice, once per backend, in separate targets
 ([P83](../design-notes/decisions.md#p83)). A D3D12 executable also exports the Agility SDK
-version; see [D3D12 device creation](../native/d3d12/device-creation.md).
+symbols and deploys its runtime; see [Use RI in your project](use-in-your-project.md) for
+the full subproject setup and [D3D12 device creation](../native/d3d12/device-creation.md)
+for the exports.
 
 ## Optional: compile the documentation snippets
 

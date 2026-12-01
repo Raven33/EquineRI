@@ -6,7 +6,7 @@ symbols: [RI::cmdClearTexture, RI::cmdClearBuffer]
 
 ## What it does
 
-Record texture and buffer clears outside rendering sections ([P65](../design-notes/decisions.md#p65)):
+Record texture and buffer clears outside [rendering sections](cmdBeginRendering.md) ([P65](../design-notes/decisions.md#p65)):
 
 - `RI::cmdClearTexture(cmd, view, value)` sets every texel of `view` to `value`: it uses
   `value.color` for color textures (pass whole numbers for integer formats) and `value.depth`
@@ -20,7 +20,7 @@ To clear an attachment at the start of a rendering section, use its load operati
 (`LoadOp::eClear`) instead: it is free or nearly so.
 
 For barriers, **clears count as copies**: follow a clear with
-`cmdBarrier(cmd, Stage::eCopy, ...)` before reading what it wrote, and precede it with
+[`cmdBarrier(cmd, Stage::eCopy, ...)`](cmdBarrier.md) before reading what it wrote, and precede it with
 `cmdBarrier(cmd, ..., Stage::eCopy)` if earlier work used the resource.
 
 ## Signature
@@ -51,7 +51,7 @@ For barriers, **clears count as copies**: follow a clear with
 
     What to watch for: `vkCmdClearColorImage` and `vkCmdClearDepthStencilImage` are transfer
     commands: the image needs `TRANSFER_DST` usage and the `TRANSFER_DST_OPTIMAL` or `GENERAL`
-    layout. `vkCmdFillBuffer` needs `TRANSFER_DST` too, and a size that is a multiple of 4.
+    layout. `vkCmdFillBuffer` needs `TRANSFER_DST` too, and an offset and size that are multiples of 4.
 
 === "D3D12"
 

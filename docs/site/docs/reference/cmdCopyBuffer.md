@@ -77,6 +77,9 @@ between the copy and a later command that reads or writes `dst`.
 
 ## Rules and errors
 
+- Call `cmdCopyBuffer` outside rendering sections, on the [device thread](../concepts/threads.md).
+  Validation builds report calls from other threads as a **programmer error**, and the native
+  validation layers report copies inside a rendering section.
 - Both byte ranges (`srcOffset + size` in `src`, `dstOffset + size` in `dst`) must lie inside
   their buffers, and must not overlap if `src` and `dst` are the same buffer. The native
   validation layers report violations.

@@ -112,7 +112,7 @@ The shaders:
 - Every value the pixel shader reads must be written by the stage before it (`geometry`, `domain`, `vertex`, or `mesh`) in the same slot: pass them in one struct ([values passed to the pixel shader](../concepts/shaders.md#values-passed-to-the-pixel-shader), [P101](../design-notes/decisions.md#p101); **programmer error** in validation builds).
 - Shader bytecode that is not valid SPIR-V on Vulkan (or DXIL on D3D12) is a **programmer error**.
 - When `depth.write` is `true` and `depth.test` is `false`, RI enables the depth test with `CompareOp::eAlways` on both backends so that depth is written unconditionally.
-- Binding a pipeline with `depth.write` set inside a read-only depth section is rejected in validation builds.
+- Binding a pipeline with `depth.write` set inside a read-only depth section is a **programmer error** in validation builds.
 - Provide either `vertex` or `mesh`, not both, and provide `task` only when `mesh` is provided (**programmer error**). Creating a mesh pipeline on a GPU without `DeviceLimits::meshShaders` is **unsupported**.
 - Provide `hull` and `domain` together, with `Topology::ePatchList` and `patchControlPoints` from 1 to 32; use `Topology::ePatchList` only with `hull` and `domain`; and do not pass `hull`, `domain`, or `geometry` in a mesh pipeline (**programmer error** in validation builds). Using geometry or tessellation shaders on a GPU without `DeviceLimits::geometryShaders` or `DeviceLimits::tessellation` is **unsupported**.
 - `blend` must be either empty or have one entry per element in `colorFormats`, and enabling `stencil.test` requires a `depthFormat` that includes stencil (**programmer error** in validation builds).

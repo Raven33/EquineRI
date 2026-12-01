@@ -1,6 +1,6 @@
 # Design notes
 
-EquineRI was designed before it was written. Every decision has a number (P1 to P109 so far)
+EquineRI was designed before it was written. Every decision has a number (P1 to P117 so far)
 and is recorded with its reason in the repository's `CONTEXT.md`. Pages on this site cite
 the decisions behind each function under **Related decisions**.
 

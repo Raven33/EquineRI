@@ -32,25 +32,27 @@ mutable descriptor heap; on D3D12, the device must support raytracing tier 1.1 o
 
 Building and using an acceleration structure follows five explicit steps:
 
-1. **Describe the geometry**: a `BlasDesc` lists triangle sets (`BlasTriangles`: `float3`
-   positions at a buffer GPU address, optionally indexed). A `TlasDesc` points to a buffer of
-   `AccelerationStructureInstance` records, which use the 64-byte layout shared by both APIs (a
-   row-major 3x4 transform, `instanceId`, `mask`, `contributionOffset`, `flags`, and the
-   bottom-level structure's `gpuAddress` in `blasAddress`).
+1. **Describe the geometry**: a **bottom-level acceleration structure (BLAS)** holds triangle
+   geometry described by `BlasDesc` (`BlasTriangles`: `float3` positions at a buffer GPU address,
+   optionally indexed). A **top-level acceleration structure (TLAS)** holds instances of
+   bottom-level structures described by `TlasDesc`, which points to a buffer of
+   `AccelerationStructureInstance` records in the 64-byte layout shared by both APIs (a row-major
+   3x4 transform, `instanceId`, `mask`, `contributionOffset`, `flags`, and the bottom-level
+   structure's `gpuAddress` in `blasAddress`).
 2. **Query the sizes**: `RI::blasSizes` and `RI::tlasSizes` return `AccelerationStructureSizes`,
    giving the structure size and the scratch buffer sizes needed for a full build and for an
    update.
 3. **Place the structure in your memory**: call `RI::accelerationStructureRequirements(device, size)`
    for the alignment and allowed memory kinds, then call
-   `RI::createAccelerationStructure(device, memory, offset, size, topLevel)`
-   ([P31](../design-notes/decisions.md#p31)).
+   `RI::createAccelerationStructure(device, memory, offset, size, topLevel)` (`topLevel` is `false`
+   for a BLAS and `true` for a TLAS) ([P31](../design-notes/decisions.md#p31)).
 4. **Build in a command list**: record `RI::cmdBuildBlas` or `RI::cmdBuildTlas` with a scratch
    buffer created with `BufferUsage::eReadWrite`. Passing `update = true` refits a structure that
    was built with `AccelerationStructureFlags::eAllowUpdate` in its descriptor after its
    vertices or instances move.
-5. **Trace**: bind the top-level structure to a descriptor heap slot using
-   `AccelerationStructureView{.tlas = tlas}`, and read it in HLSL with
-   `RaytracingAccelerationStructure tlas = ResourceDescriptorHeap[slot];`.
+5. **Trace**: bind the top-level structure to a descriptor heap slot with
+   [`RI::writeDescriptors`](writeDescriptors.md) using `AccelerationStructureView{.tlas = tlas}`,
+   and read it in HLSL with `RaytracingAccelerationStructure tlas = ResourceDescriptorHeap[slot];`.
 
 One-call building with memory and scratch management is left to helpers
 ([P41](../design-notes/decisions.md#p41)); compaction is not in v1.
@@ -103,12 +105,17 @@ const bool hit = query.CommittedStatus() == COMMITTED_TRIANGLE_HIT;
 - Vertex, index, and instance buffers used as build inputs must be created with
   `BufferUsage::eAccelerationStructureInput`.
 - The scratch address (`scratch.gpuAddress + scratchOffset`) must be a multiple of
-  `device.limits.accelerationStructureScratchAlignment`. Place scratch buffers on that alignment;
-  otherwise validation builds report a **programmer error**.
+  `device.limits.accelerationStructureScratchAlignment`, and the scratch range from `scratchOffset`
+  must fit `buildScratchSize` (or `updateScratchSize` when `update` is `true`). Place scratch
+  buffers on that alignment because `bufferRequirements` for `BufferUsage::eReadWrite` does not
+  include it; otherwise validation builds report a **programmer error**.
 - Builds must be recorded outside rendering sections (**programmer error** otherwise) and belong
-  to `Stage::eAccelerationStructure`. Place a barrier between a bottom-level build and any
-  top-level build that reads it, and between the top-level build and the shaders that trace it.
+  to `Stage::eAccelerationStructure`. Place a [`cmdBarrier`](cmdBarrier.md) between a bottom-level
+  build and any top-level build that reads it, and between the top-level build and the shaders
+  that trace it.
 - Building into an acceleration structure while shaders trace it is a data race, as with any write.
+- Destroy an acceleration structure with `RI::destroyAccelerationStructure` only after the GPU has
+  finished all work that uses it, and before freeing its backing `memory`.
 - Calling any ray-tracing function when `device.limits.rayTracing` is `false` reports an
   **unsupported** error.
 

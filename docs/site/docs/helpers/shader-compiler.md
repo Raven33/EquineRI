@@ -8,7 +8,7 @@ it produces SPIR-V when RI is built for Vulkan, and DXIL when RI is built for D3
 same rule compiles the shaders for RI's tests at build time.
 
 - `createShaderCompiler(dxcLibrary)` loads a DXC shared library (`libdxcompiler.so` on Linux,
-  `dxcompiler.dll` on Windows) from `dxcLibrary`, or loads the build's pinned DXC library when
+  `dxcompiler.dll` on Windows) at the path `dxcLibrary`, or loads the build's pinned DXC library when
   `dxcLibrary` is `nullptr` (the default). If the library cannot be loaded or initialized, it
   reports an `ErrorCategory::eUnsupported` error. Call `destroyShaderCompiler` when you are
   done with the compiler.

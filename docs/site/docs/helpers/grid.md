@@ -6,7 +6,7 @@ A compute dispatch (`cmdDispatch`) or mesh draw (`cmdDrawMesh`) can launch at mo
 per dimension on every backend (`kMaxGroupsPerDimension`,
 [P106](../design-notes/decisions.md#p106)). `<RI/Helpers/Grid.hpp>` folds a larger group count
 into rows so it fits within that limit. `RI::Helpers::groupGrid(count, groupSize)` computes the
-number of groups needed for `count` items of `groupSize` items each and returns a
+number of groups needed for `count` items, with `groupSize` items per group, and returns a
 `RI::DispatchIndirectArgs` struct:
 
 - If the group count is at most 65,535, it returns `{groups, 1, 1}` (including `{0, 1, 1}` when
@@ -18,10 +18,11 @@ If `groupSize` is 0, or if the group count exceeds `65,535 x 65,535` groups, `gr
 programmer error.
 
 In the shader, `eqLinearGroup` from `<equine/grid.hlsli>` recovers the 1D group index from
-`SV_GroupID`. When the group count is not a multiple of 65,535, the last row launches extra groups
-past the end, so the shader must compare the item or group index against the count and return
-early. Because `groupGrid` returns `RI::DispatchIndirectArgs`, you can pass its fields to
-`cmdDispatch` or `cmdDrawMesh`, or write the struct directly into an indirect argument buffer.
+`SV_GroupID`. When the group count is above 65,535 and not a multiple of 65,535, the last row
+launches extra groups past the end, so the shader must compare the item or group index against the
+count and return early. Because `groupGrid` returns `RI::DispatchIndirectArgs`, you can pass its
+fields to `cmdDispatch` or `cmdDrawMesh`, or write the struct directly into an indirect argument
+buffer.
 
 `groupGrid` runs on the CPU only and keeps no state.
 

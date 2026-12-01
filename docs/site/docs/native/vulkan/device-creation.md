@@ -25,7 +25,9 @@ You can customize the created device in three ways, and you can combine them:
    chain after its own feature chain without modifying it.
 
 A fourth field, `.layoutMode`, is for testing and measuring: it forces how the Vulkan
-backend hides image layouts (see below).
+backend hides image layouts (see below). A fifth field, `.hostBarrierAtEnd`, is also for
+measuring: turning it off skips `cmdEnd`'s barrier to the host, so CPU reads after a
+timeline point are no longer guaranteed to see GPU writes.
 
 ## Signature
 

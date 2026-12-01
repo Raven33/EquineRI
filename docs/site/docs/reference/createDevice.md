@@ -34,7 +34,8 @@ Step by step, `createDevice`:
 
 On Vulkan, the GPU must also support every feature RI's own commands rely on, or `createDevice`
 reports an **unsupported** error naming what is missing: `VK_EXT_mutable_descriptor_type` (with
-`mutableDescriptorType`), timeline semaphores, buffer device addresses, `synchronization2`,
+`mutableDescriptorType`), `shaderDrawParameters` (so `SV_VertexID` excludes the base vertex),
+timeline semaphores, buffer device addresses, `synchronization2`,
 descriptor indexing with runtime arrays, partially bound, variable-count, and update-after-bind
 descriptors of every buffer and image type, `dynamicRendering` (rendering without render pass
 objects), `separateDepthStencilLayouts` (depth-only views), `hostQueryReset` (resetting queries
@@ -174,6 +175,9 @@ runs just before the device is created: [D3D12 device creation](../native/d3d12/
   example, by waiting on the timeline point of the last submission).
 - You can create several devices at once, even on the same GPU. On D3D12 they share one
   `ID3D12Device`, with each RI device holding a reference.
+- The thread that calls `createDevice` becomes the device's **device thread**
+  ([P106](../design-notes/decisions.md#p106)); `destroyDevice` and most other calls must run on
+  that thread (checked in validation builds; see [Threads](../concepts/threads.md)).
 
 ## Related decisions
 
@@ -186,3 +190,5 @@ runs just before the device is created: [D3D12 device creation](../native/d3d12/
   function table (volk).
 - [P21](../design-notes/decisions.md#p21): what validation builds add.
 - [P78](../design-notes/decisions.md#p78): the Vulkan layout modes.
+- [P106](../design-notes/decisions.md#p106): the thread that calls `createDevice` is the
+  device thread.

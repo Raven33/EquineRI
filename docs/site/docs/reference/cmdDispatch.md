@@ -19,9 +19,10 @@ and returns early:
 --8<-- "snippets/hlsl/doc_compute.hlsl:main"
 ```
 
-Call `cmdDispatch` outside rendering sections, after setting the descriptor heap, the compute
-pipeline, and the root data. If the shader reads data that an earlier command wrote, place a
-[barrier](cmdBarrier.md) before the dispatch.
+Call `cmdDispatch` outside [rendering sections](../concepts/rendering.md), after setting the
+descriptor heap, the compute pipeline, and the root data (if the shader declares any). If the
+shader reads data that an earlier command wrote, place a [barrier](cmdBarrier.md) before the
+dispatch.
 
 ## Signature
 

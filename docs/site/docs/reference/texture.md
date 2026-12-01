@@ -165,7 +165,7 @@ Two textures sharing memory (they need a [discard](cmdDiscard.md) before each fi
 - `offset` must be a multiple of the alignment from `textureRequirements`, and the texture must
   fit in `memory`; validation builds check both (**programmer error**).
 - Placing a texture in a memory kind that does not support it reports an **unsupported** error
-  (textures require `eGPU` memory).
+  (textures usually fit only `eGPU` memory; on D3D12, `eGPU` is the only kind allowed).
 - A texture placed over memory that another resource used must be [discarded](cmdDiscard.md)
   before its first use; validation builds report a **programmer error** otherwise.
 - Destroy a texture only when the GPU no longer uses it (after its

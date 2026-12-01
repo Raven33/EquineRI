@@ -30,8 +30,8 @@ and `height`) selects the texels to copy ([P108](../design-notes/decisions.md#p1
 its default (`{}`, where `x`, `y`, `width`, and `height` are all 0), it selects the whole mip.
 Pass the same `region` to `RI::copyLayout` to get the buffer layout for that region; the returned
 `CopyLayout` sets `width` and `height` to the region's dimensions. For example, reading the single
-pixel under the mouse uses a 1x1 region rather than copying the whole frame. For depth formats, copy
-one aspect at a time using a view with `Aspect::eDepth` or `Aspect::eStencil`.
+pixel under the mouse uses a 1x1 region rather than copying the whole frame. For depth-stencil
+formats, copy one aspect at a time using a view with `Aspect::eDepth` or `Aspect::eStencil`.
 `RI::copyBytesPerTexel(format, aspect)` returns the texel size in bytes: 2 bytes for
 `Format::eD16Unorm`, 4 bytes for other depth formats (including 24-bit depth, which is padded to 4
 bytes), 1 byte for stencil, and the format's texel size for color formats.

@@ -61,8 +61,9 @@ D3D12 **GPU-based validation**. Errors are sent to the [error channel](error-cha
 programmer errors, and you can disable these GPU-side checks by setting
 `EQUINE_GPU_VALIDATION=0` in the environment. `RI::gpuValidationEnabled()` reads that variable:
 it is `false` when the variable is `0` and `true` otherwise, in every build, so the checks run
-when it is `true` in a validation build. It matters for one limit: with GPU-AV on, Vulkan turns
-indirect level 2 off on NVIDIA, whose driver faults with both
+when it is `true` in a validation build. It matters for `device.limits.indirectRootData`
+([indirect Level 2](../reference/indirect.md)): in a validation build with GPU-AV on, Vulkan
+turns that limit off on NVIDIA because its driver faults with both
 ([P98](../design-notes/decisions.md#p98) (5)).
 
 --8<-- "generated/signatures/RI.gpuValidationEnabled.md"

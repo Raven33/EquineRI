@@ -12,7 +12,7 @@ the GPU should be trivial, while you keep roughly 90% of the control a native AP
     samplers, compute, graphics, and mesh pipelines with root data, command lists, barriers,
     rendering sections, resolves, clears, copies, submission with timeline points, indirect
     execution, swapchains, inline ray tracing, queries and timestamps, debugging, native
-    sections and object import, D3D12 work graphs, and optional helpers. Start with
+    sections and object import, work graphs (D3D12 only), and optional helpers. Start with
     [your first compute dispatch](getting-started/first-compute.md). Each feature gets its page
     here as it is implemented: a feature is not done until its page exists.
 
@@ -66,6 +66,7 @@ with the native API alone.
 - **Language**: the globe icon switches language. Pages that are not translated yet are shown
   in English.
 - **Version**: once versions are published, a selector next to the title switches between
-  `latest` (the last release) and `dev` (the development branch).
+  `latest` (the newest release), each earlier release by its number, and `dev` (the
+  development branch).
 - **Offline**: the built site works without a server. Open `index.html` from the build
   folder directly in your browser.

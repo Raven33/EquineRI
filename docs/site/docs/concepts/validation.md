@@ -93,7 +93,7 @@ Examples include:
 - using a texture placed over aliased memory before calling `cmdDiscard`;
 - passing root data whose size does not match the shader's declared size, writing a
   descriptor slot past the heap's count, reusing or destroying a command list before the GPU
-  has finished its last submission, or calling a device-thread function from another thread.
+  has finished its last submission, or calling a [device-thread](threads.md) function from another thread.
 
 `destroyDevice` on a device that was never created or was already destroyed is always checked
 and reported as a programmer error in every build, whether validation is enabled or not.

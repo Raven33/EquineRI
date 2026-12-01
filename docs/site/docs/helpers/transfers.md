@@ -6,8 +6,8 @@
 
 - `uploadBuffer(device, dst, offset, data, size)` copies `size` bytes from `data` into `dst` at `offset` (`dst` requires `BufferUsage::eCopyDst`).
 - `readbackBuffer(device, src, offset, size)` copies `size` bytes from `src` at `offset` and returns them as a `std::vector<std::byte>` (`src` requires `BufferUsage::eCopySrc`).
-- `uploadTexture(device, dst, texels)` uploads tightly packed texels into `dst` (`dst` requires `TextureUsage::eCopyDst`).
-- `readbackTexture(device, src)` reads the texels of `src` back and returns them tightly packed as a `std::vector<std::byte>` (`src` requires `TextureUsage::eCopySrc`).
+- `uploadTexture(device, dst, texels)` uploads tightly packed texels into texture view `dst` (its texture requires `TextureUsage::eCopyDst`).
+- `readbackTexture(device, src)` reads the texels of texture view `src` back and returns them tightly packed as a `std::vector<std::byte>` (its texture requires `TextureUsage::eCopySrc`).
 
 Each call allocates its own temporary staging `Memory` (`MemoryKind::eUpload` or
 `MemoryKind::eReadback`) and staging `Buffer`, creates a `CommandList`, records a `Stage::eAll` to
@@ -17,10 +17,10 @@ returning.
 
 For `uploadTexture` and `readbackTexture`, `texels` holds the view's single mip and all of its
 layers (or 3D slices) with rows **tightly packed**: `layout.width * layout.bytesPerTexel` bytes per
-row, with no padding between rows and layers stored one after the other. Internally, the helper
-calls `RI::copyLayout` ([copyLayout](../reference/copies.md)) and copies each row to or from
-`layer * layout.layerPitch + y * layout.rowPitch` in the staging buffer so you do not have to
-handle backend alignment rules.
+row (where `layout` is the `RI::CopyLayout` returned by [`RI::copyLayout`](../reference/copies.md)),
+with no padding between rows and layers stored one after the other. Internally, the helper copies
+each row to or from `layer * layout.layerPitch + y * layout.rowPitch` in the staging buffer so you
+do not have to handle backend alignment rules.
 
 RI does not read image files (such as KTX, PNG, or DDS). Decode them with a library of your choice
 (such as libktx or stb_image) into uncompressed texels, then upload them one mip at a time through

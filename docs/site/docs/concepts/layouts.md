@@ -9,7 +9,7 @@ In RI you never name, track, or transition a layout
 
 - **usage flags** at texture creation ([`TextureUsage`](../reference/texture.md)), which declare
   what the texture is used for;
-- **rendering sections**, clears, and discards, which are RI's own operations;
+- **rendering sections**, clears, copies, and discards, which are RI's own operations;
 - **barriers** between your own commands, which name pipeline stages rather than textures
   ([`cmdBarrier`](../reference/cmdBarrier.md)).
 
@@ -17,10 +17,10 @@ The rest of this page explains how each backend implements this model. You do no
 
 ## The idea: every texture rests in one layout
 
-RI's layout model is called **A'** in the design notes. Each texture is assigned one **resting layout** when it is created, chosen solely from its usage flags ([P58](../design-notes/decisions.md#p58)). Between operations, every texture is in its resting layout:
+RI's layout model is called **A'** in the design notes. Each texture is assigned one **resting layout** when it is created, chosen from its usage flags and format ([P58](../design-notes/decisions.md#p58)). Between operations, every texture is in its resting layout:
 
 - Your **shaders** (compute, vertex, pixel) read and write textures in their resting layout. Because RI cannot see which textures a bindless shader accesses, the resting layout must already allow shader access.
-- RI's **own operations** (rendering sections, clears, and discards) know exactly which textures they touch. When an operation needs a different layout, RI switches the texture into that layout at the start of the operation and switches it back to its resting layout at the end.
+- RI's **own operations** (rendering sections, clears, and copies) know exactly which textures they touch. When an operation needs a different layout, RI switches the texture into that layout at the start of the operation and switches it back to its resting layout at the end.
 
 Because every operation begins and ends with textures at rest, a texture is never left in an unexpected layout, there is no per-texture state to track across command lists, and every command list starts and ends with all textures in their resting layouts.
 
@@ -54,8 +54,8 @@ In `eTransitions` (mode T), the resting layouts are:
 | `eSampled` (color) | `READ_ONLY_OPTIMAL` |
 | `eSampled` (depth) | `SHADER_READ_ONLY_OPTIMAL` (fastest for sampling; read-only depth sections switch it) |
 | `eSampled` + `eReadOnlyDepthSampling` (depth) | `READ_ONLY_OPTIMAL` (no switch in read-only depth sections, [P97](../design-notes/decisions.md#p97)) |
-| `eRenderTarget` only | `COLOR_ATTACHMENT_OPTIMAL` |
-| `eDepthStencil` only | `ATTACHMENT_OPTIMAL` |
+| `eRenderTarget` (without `eStorage` or `eSampled`) | `COLOR_ATTACHMENT_OPTIMAL` |
+| `eDepthStencil` (without `eStorage` or `eSampled`) | `ATTACHMENT_OPTIMAL` |
 | copies only | `GENERAL` |
 
 You can read the active mode from `RI::Vk::native(device).layoutMode`, and force a specific mode at device creation ([Vulkan: device creation](../native/vulkan/device-creation.md)).
@@ -64,8 +64,8 @@ You can read the active mode from `RI::Vk::native(device).layoutMode`, and force
 
 A layout switch is a barrier, and a barrier has two halves: what earlier work it waits for, and what later work it blocks. Because RI knows its own operation, the half touching that operation is **exact**, while the half touching your surrounding work is **full** ([P68](../design-notes/decisions.md#p68)):
 
-- A switch **into** an RI operation (at `cmdBeginRendering` or before a clear) waits for all earlier work and blocks only that operation.
-- A switch **back to rest** after an RI operation (at `cmdEndRendering` or after a clear) waits only for that operation and blocks all later work.
+- A switch **into** an RI operation (at `cmdBeginRendering`, or before a clear or copy) waits for all earlier work and blocks only that operation.
+- A switch **back to rest** after an RI operation (at `cmdEndRendering`, or after a clear or copy) waits only for that operation and blocks all later work.
 
 RI emits these switches immediately when the operation is recorded. It never defers or merges your barriers, so there is no hidden barrier state.
 

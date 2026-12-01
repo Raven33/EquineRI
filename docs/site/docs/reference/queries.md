@@ -35,7 +35,7 @@ Occlusion and counter queries measure GPU work recorded into a [query pool](quer
 
 Task and mesh invocation counters are not exposed in RI: on Vulkan (RTX 3080), the mesh
 invocation counter made a frame 65x slower and the task invocation counter made it 2x slower. Use
-the native APIs ([native sections](../native/index.md)) when you need them.
+the native APIs ([native access](../native/index.md)) when you need them.
 
 Copy query results to a buffer with [`cmdResolveQueries`](timestamps.md) (each occlusion query
 result takes 8 bytes; each counter-query result takes `layout.size` bytes), read them after the
@@ -83,8 +83,8 @@ submission reaches its [timeline point](../concepts/timeline.md), and reset the 
 ## Rules and errors
 
 - A timestamp pool requires `cmdWriteTimestamp`, whereas occlusion and statistics pools require
-  `cmdBeginQuery` and `cmdEndQuery` (mismatching them is a **programmer error** in validation
-  builds).
+  `cmdBeginQuery` and `cmdEndQuery`, and `index` must be less than `pool.count` (mismatching the
+  pool type or passing an out-of-range index is a **programmer error** in validation builds).
 - A query begun inside a rendering section must end before `cmdEndRendering` closes that section.
 - On Vulkan, a `QueryType::ePipelineStatistics` query must not be active during a mesh draw, and
   only one statistics query (`QueryType::ePipelineStatistics` or

@@ -14,12 +14,13 @@ commands, or existing native rendering code.
 - Call `beginNative(cmd)` (in `RI::Vk` or `RI::D3D12`) to open a section. It returns a
   `NativeCommands` struct containing the native command buffer and Volk function table on
   Vulkan, or the `ID3D12GraphicsCommandList7 *` command list on D3D12. Outside a rendering
-  section, every texture is in its **resting layout**, which `native(texture).restingLayout`
-  reports.
+  section, every texture is in its [**resting layout**](../concepts/layouts.md), which
+  `native(texture).restingLayout` reports.
 - Record your native commands on that command buffer or command list. Outside a rendering
   section, you may transition texture layouts, bind your own pipelines and descriptor sets or
   heaps, and set your own push or root constants.
-- Call `endNative(cmd, changed)` to close the section. `changed` is a span of
+- Call `endNative(cmd, changed)` (or `endNative(cmd)` when no layout changed) to close the
+  section. `changed` is a span of
   `NativeLayoutChange` entries listing each `TextureView` you left in a non-resting layout
   together with the layout it is currently in. RI transitions each listed texture back to its
   resting layout using a full pipeline barrier on both sides.

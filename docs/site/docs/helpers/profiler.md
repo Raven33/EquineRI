@@ -10,14 +10,14 @@ per frame (256 by default).
 
 Each frame, call `resolveProfiler` before `cmdEnd` to copy the written timestamps into
 readback memory; all opened scopes must be closed first. Once the GPU reaches the frame's
-`TimelinePoint`, call `profilerResults` to read each `ScopeTime` (`name`, `depth`, and
+[`TimelinePoint`](../concepts/timeline.md), call `profilerResults` to read each `ScopeTime` (`name`, `depth`, and
 `milliseconds`) in `beginScope` order and reset the profiler for the next frame.
 Calling `beginScope` beyond `maxScopes`, `endScope` with no scope open, or
 `resolveProfiler` with a scope still open reports a programmer error.
 
 One `Profiler` serves one frame at a time because it holds a single query pool and
 readback buffer. When several frames are in flight, keep one `Profiler` per frame and
-index them with `frameIndex(ring)`.
+index them with `frameIndex(ring)` ([frame ring](frame-ring.md)).
 
 The profiler keeps a pointer to the `Device` you created it with: keep the device at the
 same address, and alive, until you call `destroyProfiler`.

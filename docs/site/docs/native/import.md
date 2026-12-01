@@ -27,11 +27,12 @@ heap, which RI copies into the shader-visible resource heap.
 
 - **Imported textures**: create the native image or resource to match `desc` (shape, dimensions,
   format, mips, layers, samples, optimal tiling on Vulkan, and the Vulkan usage flags or D3D12
-  resource flags that `desc.usage` requires). Before RI first uses an imported texture, transition
-  it into `native(texture).restingLayout` yourself inside a [native section](sections.md).
+  resource flags that `desc.usage` requires), and bind it to memory on Vulkan. Before RI first uses
+  an imported texture, transition it into `native(texture).restingLayout` yourself inside a
+  [native section](sections.md).
 - **Imported buffers**: create the native buffer with the usages that `desc.usage` implies; on
-  Vulkan, also include `VK_BUFFER_USAGE_SHADER_DEVICE_ADDRESS_BIT` so RI can query
-  `gpuAddress`. Pass the buffer's CPU pointer in `mapped` if it is mapped, or `nullptr`
+  Vulkan, also include `VK_BUFFER_USAGE_SHADER_DEVICE_ADDRESS_BIT` and bind it to memory so RI can
+  query `gpuAddress`. Pass the buffer's CPU pointer in `mapped` if it is mapped, or `nullptr`
   otherwise.
 - **Imported memory**: on Vulkan, allocate the `VkDeviceMemory` with
   `VK_MEMORY_ALLOCATE_DEVICE_ADDRESS_BIT`. Pass the CPU pointer in `mapped` if the memory is

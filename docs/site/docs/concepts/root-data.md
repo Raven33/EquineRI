@@ -87,11 +87,12 @@ read their root data.
   `device.limits.maxRootDataSize` bytes: 256 on D3D12 (64 root constants), and the GPU's
   push-constant limit on Vulkan (at least 128), capped at `kMaxRootDataSize` (256) on
   every backend ([P107](../design-notes/decisions.md#p107)). A shader that declares more than
-  `device.limits.maxRootDataSize` bytes fails pipeline creation (`createComputePipeline`,
-  `createGraphicsPipeline`, or `createWorkGraph`) with an **unsupported** error.
+  `device.limits.maxRootDataSize` bytes fails pipeline or work-graph creation
+  (`createComputePipeline`, `createGraphicsPipeline`, or `createWorkGraph`) with an
+  **unsupported** error.
 - **Set the pipeline first**: `cmdSetRootData` validates the byte count against the currently
   bound pipeline (`pipeline.rootDataSize`) and records the data for that pipeline's type
-  (compute or graphics).
+  (compute, graphics, or work graph).
 
 ## The same in native code
 

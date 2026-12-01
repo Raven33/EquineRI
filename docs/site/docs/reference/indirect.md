@@ -17,7 +17,7 @@ the GPU—for example, a culling pass deciding what to draw without a round trip
 - **Level 2**, available when `device.limits.indirectRootData` is `true`:
   `RI::cmdExecuteIndirectWithRootData` lets the GPU update root data between draws or
   dispatches (for example, a per-draw material or object index). Each record starts with the
-  bound pipeline's **root data**, followed by the arguments. Level 2 may require **scratch**
+  bound pipeline's [**root data**](../concepts/root-data.md), followed by the arguments. Level 2 may require **scratch**
   memory for the driver: `RI::indirectScratchRequirements(device, pipeline, kind, maxCount)`
   returns the required size, alignment, and allowed memory kinds, which you supply as a range
   in a buffer created with `BufferUsage::eIndirectScratch`. When the returned `size` is `0`
@@ -106,6 +106,11 @@ RI::cmdExecuteIndirectWithRootData(cmd, RI::IndirectKind::eDrawIndexed, records,
 - Draw calls (`eDraw`, `eDrawIndexed`, and `eDrawMesh`) must be recorded inside a rendering
   section (`cmdBeginRendering` / `cmdEndRendering`), while dispatches (`eDispatch`) must be
   recorded outside any rendering section (**programmer error** in validation builds).
+- Indirect dispatches (`eDispatch`) and mesh draws (`eDrawMesh`) must still respect the
+  portable group limits ([P106](../design-notes/decisions.md#p106)): at most
+  `RI::kMaxGroupsPerDimension` (65,535) groups per dimension, and at most `RI::kMaxMeshGroups`
+  (2^22) total groups per mesh draw. Because the arguments live in a GPU buffer, RI cannot
+  check them on the CPU.
 - The GPU reads the argument, record, and count buffers during `Stage::eIndirect`. Place a
   barrier from the stage that wrote them to `Stage::eIndirect` before calling an indirect
   command—for example, `cmdBarrier(cmd, Stage::eCompute, Stage::eIndirect)`.

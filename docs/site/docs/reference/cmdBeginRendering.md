@@ -38,7 +38,7 @@ At `cmdBeginRendering`, RI:
    ([`cmdSetViewport`, `cmdSetScissor`](cmdSetViewport.md) change them until the section ends).
 
 At `cmdEndRendering`, RI switches the attachments (and any resolve targets) back to their
-resting layouts ([P68](../design-notes/decisions.md#p68)).
+[resting layouts](../concepts/layouts.md) ([P68](../design-notes/decisions.md#p68)).
 
 ### Sections without attachments
 
@@ -144,7 +144,7 @@ A read-only depth section, sampling the depth texture while testing against it:
   needs `TextureUsage::eDepthStencil`. On D3D12, RI reports a **programmer error** otherwise;
   on Vulkan, the Vulkan validation layer reports it.
 - Attachment views should cover one mip; a view with several layers renders to all of them
-  (layered rendering) on Vulkan.
+  (layered rendering).
 - Only one rendering section may be open at a time on a command list, and `cmdEndRendering`
   requires an open section (**programmer error** in validation builds on Vulkan, and in
   every build on D3D12).
