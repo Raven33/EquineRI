@@ -256,6 +256,7 @@ nav:
   - Design notes:
       - design-notes/index.md
       - Decision log: design-notes/decisions.md
+      - EquineEngineV3: design-notes/engine.md
   - About these docs:
       - Writing pages: about/writing-pages.md
       - Coverage: about/coverage.md

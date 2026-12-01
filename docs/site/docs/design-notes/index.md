@@ -7,6 +7,8 @@ the decisions behind each function under **Related decisions**.
 - **[Decision log](decisions.md)**: every settled decision, the feature scope, and the
   questions still open. Generated from `CONTEXT.md` on every build, so it is never out of
   date.
+- **[EquineEngineV3](engine.md)**: the convenience layer built on RI in its own repository,
+  what it relies on in RI, and how changes move between the two.
 
 ## The posture in a few lines
 
