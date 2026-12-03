@@ -23,7 +23,7 @@ stage-to-stage barriers.
 | `eCopy` | copies, small writes (`cmdWriteSmallData`), and clears |
 | `eCompute` | compute shaders |
 | `eIndirect` | reading indirect arguments ([`cmdExecuteIndirect`](indirect.md)) |
-| `eVertex` | vertex, hull, domain, geometry, task, and mesh shaders |
+| `eVertex` | index-buffer reads; vertex, hull, domain, geometry, task, and mesh shaders |
 | `ePixel` | pixel shaders |
 | `eRenderTarget` | color attachment reads and writes |
 | `eDepthStencil` | depth and stencil tests and writes |

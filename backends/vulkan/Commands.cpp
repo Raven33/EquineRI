@@ -52,8 +52,9 @@ VkPipelineStageFlags2 stagesOf(Stage stage) {
         flags |= VK_PIPELINE_STAGE_2_DRAW_INDIRECT_BIT;
     }
     if ((stage & Stage::eVertex) != Stage::eNone) {
-        // Every stage before rasterization, as D3D12's VERTEX_SHADING (P102).
-        flags |= VK_PIPELINE_STAGE_2_PRE_RASTERIZATION_SHADERS_BIT;
+        // Every stage before rasterization, as D3D12's VERTEX_SHADING (P102),
+        // and index-buffer reads, which no other stage covers.
+        flags |= VK_PIPELINE_STAGE_2_INDEX_INPUT_BIT | VK_PIPELINE_STAGE_2_PRE_RASTERIZATION_SHADERS_BIT;
     }
     if ((stage & Stage::ePixel) != Stage::eNone) {
         flags |= VK_PIPELINE_STAGE_2_FRAGMENT_SHADER_BIT;

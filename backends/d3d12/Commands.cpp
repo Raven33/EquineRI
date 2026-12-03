@@ -50,7 +50,8 @@ D3D12_BARRIER_SYNC syncOf(Stage stage) {
         sync |= D3D12_BARRIER_SYNC_EXECUTE_INDIRECT;
     }
     if ((stage & Stage::eVertex) != Stage::eNone) {
-        sync |= D3D12_BARRIER_SYNC_VERTEX_SHADING;
+        // Index-buffer reads belong to eVertex: no other stage covers them.
+        sync |= D3D12_BARRIER_SYNC_INDEX_INPUT | D3D12_BARRIER_SYNC_VERTEX_SHADING;
     }
     if ((stage & Stage::ePixel) != Stage::eNone) {
         sync |= D3D12_BARRIER_SYNC_PIXEL_SHADING;
@@ -67,7 +68,7 @@ D3D12_BARRIER_SYNC syncOf(Stage stage) {
 // The accesses a global barrier covers (coarse barriers, P36). Global
 // barriers cannot touch layouts, so they list only what textures at rest (A')
 // and buffers allow: shader reads and writes, copies, constant buffers,
-// indirect arguments. Attachment accesses are made visible by RI's own switch
+// indirect arguments, index buffers. Attachment accesses are made visible by RI's own switch
 // back to rest at cmdEndRendering; textures resting in an attachment layout
 // see only ordered attachment writes. An empty set is NO_ACCESS (an execution
 // dependency), never COMMON.
@@ -88,6 +89,9 @@ D3D12_BARRIER_ACCESS accessOf(Stage stage, bool rayTracing) {
     }
     if ((stage & Stage::eIndirect) != Stage::eNone) {
         access |= D3D12_BARRIER_ACCESS_INDIRECT_ARGUMENT;
+    }
+    if ((stage & Stage::eVertex) != Stage::eNone) {
+        access |= D3D12_BARRIER_ACCESS_INDEX_BUFFER;
     }
     if (rayTracing && (stage & (Stage::eCompute | Stage::eVertex | Stage::ePixel)) != Stage::eNone) {
         access |= D3D12_BARRIER_ACCESS_RAYTRACING_ACCELERATION_STRUCTURE_READ;

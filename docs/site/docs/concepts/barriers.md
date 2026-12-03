@@ -31,7 +31,7 @@ in commands recorded later.
 | `Stage::eCopy` | copy commands (`cmdCopyBuffer`, `cmdCopyTexture`, `cmdCopyBufferToTexture`, `cmdCopyTextureToBuffer`), small writes (`cmdWriteSmallData`), and clears (`cmdClearTexture`, `cmdClearBuffer`) |
 | `Stage::eCompute` | compute shaders (`cmdDispatch`) |
 | `Stage::eIndirect` | reading indirect arguments ([`cmdExecuteIndirect`](../reference/indirect.md)) |
-| `Stage::eVertex` | every shader stage before rasterization (vertex, hull, domain, geometry, task, and mesh shaders), including the buffers they pull vertices from |
+| `Stage::eVertex` | every shader stage before rasterization (vertex, hull, domain, geometry, task, and mesh shaders), including the buffers they pull vertices from, and index-buffer reads |
 | `Stage::ePixel` | pixel shaders |
 | `Stage::eRenderTarget` | color attachment reads and writes in a rendering section, and color resolves |
 | `Stage::eDepthStencil` | depth and stencil tests and writes in a rendering section, and depth/stencil resolves |
@@ -109,7 +109,7 @@ results**. You never write a barrier to the CPU.
     | `eCopy` | `VK_PIPELINE_STAGE_2_ALL_TRANSFER_BIT` |
     | `eCompute` | `VK_PIPELINE_STAGE_2_COMPUTE_SHADER_BIT` |
     | `eIndirect` | `VK_PIPELINE_STAGE_2_DRAW_INDIRECT_BIT` (plus `VK_PIPELINE_STAGE_2_COMMAND_PREPROCESS_BIT_EXT` when `DeviceLimits::indirectRootData` is `true`) |
-    | `eVertex` | `VK_PIPELINE_STAGE_2_PRE_RASTERIZATION_SHADERS_BIT` |
+    | `eVertex` | `VK_PIPELINE_STAGE_2_INDEX_INPUT_BIT \| VK_PIPELINE_STAGE_2_PRE_RASTERIZATION_SHADERS_BIT` |
     | `ePixel` | `VK_PIPELINE_STAGE_2_FRAGMENT_SHADER_BIT` |
     | `eRenderTarget` | `VK_PIPELINE_STAGE_2_COLOR_ATTACHMENT_OUTPUT_BIT` |
     | `eDepthStencil` | `VK_PIPELINE_STAGE_2_EARLY_FRAGMENT_TESTS_BIT \| VK_PIPELINE_STAGE_2_LATE_FRAGMENT_TESTS_BIT` |
@@ -136,7 +136,7 @@ results**. You never write a barrier to the CPU.
     | `eCopy` | `SYNC_COPY \| SYNC_CLEAR_UNORDERED_ACCESS_VIEW` | `COPY_SOURCE \| COPY_DEST \| UNORDERED_ACCESS` |
     | `eCompute` | `SYNC_COMPUTE_SHADING` | `UNORDERED_ACCESS \| SHADER_RESOURCE \| CONSTANT_BUFFER` (plus `RAYTRACING_ACCELERATION_STRUCTURE_READ` when `DeviceLimits::rayTracing` is supported) |
     | `eIndirect` | `SYNC_EXECUTE_INDIRECT` | `INDIRECT_ARGUMENT` |
-    | `eVertex` | `SYNC_VERTEX_SHADING` | `UNORDERED_ACCESS \| SHADER_RESOURCE \| CONSTANT_BUFFER` (plus `RAYTRACING_ACCELERATION_STRUCTURE_READ` when `DeviceLimits::rayTracing` is supported) |
+    | `eVertex` | `SYNC_INDEX_INPUT \| SYNC_VERTEX_SHADING` | `INDEX_BUFFER \| UNORDERED_ACCESS \| SHADER_RESOURCE \| CONSTANT_BUFFER` (plus `RAYTRACING_ACCELERATION_STRUCTURE_READ` when `DeviceLimits::rayTracing` is supported) |
     | `ePixel` | `SYNC_PIXEL_SHADING` | `UNORDERED_ACCESS \| SHADER_RESOURCE \| CONSTANT_BUFFER` (plus `RAYTRACING_ACCELERATION_STRUCTURE_READ` when `DeviceLimits::rayTracing` is supported) |
     | `eRenderTarget`, `eDepthStencil` | none: covered by RI's switch at `cmdEndRendering` | none |
     | `eAccelerationStructure` | `SYNC_BUILD_RAYTRACING_ACCELERATION_STRUCTURE` | `RAYTRACING_ACCELERATION_STRUCTURE_READ \| RAYTRACING_ACCELERATION_STRUCTURE_WRITE` |
