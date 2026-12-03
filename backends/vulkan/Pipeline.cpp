@@ -98,18 +98,27 @@ ShaderInfo reflect(Bytecode bytecode, SpvReflectShaderStageFlagBits stage, const
     }
 #endif
 
-    // SV_VertexID (P117): DXC's default is gl_VertexIndex, which includes the
-    // first vertex and vertex offset; RI's rule subtracts gl_BaseVertex.
+    // SV_VertexID and SV_InstanceID (P117): DXC's defaults are gl_VertexIndex
+    // and gl_InstanceIndex, which include the first vertex, vertex offset and
+    // first instance; RI's rule subtracts gl_BaseVertex and gl_BaseInstance.
     if (problem.empty()) {
         bool vertexIndex = false;
         bool baseVertex = false;
+        bool instanceIndex = false;
+        bool baseInstance = false;
         for (uint32 i = 0; i < module.input_variable_count; ++i) {
-            vertexIndex |= module.input_variables[i]->built_in == SpvBuiltInVertexIndex;
-            baseVertex |= module.input_variables[i]->built_in == SpvBuiltInBaseVertex;
+            const SpvBuiltIn builtIn = static_cast<SpvBuiltIn>(module.input_variables[i]->built_in);
+            vertexIndex |= builtIn == SpvBuiltInVertexIndex;
+            baseVertex |= builtIn == SpvBuiltInBaseVertex;
+            instanceIndex |= builtIn == SpvBuiltInInstanceIndex;
+            baseInstance |= builtIn == SpvBuiltInBaseInstance;
         }
         if (vertexIndex && !baseVertex) {
             problem = "SV_VertexID would include the first vertex and vertex offset (DXC's default): compile the "
                       "shader with -fvk-support-nonzero-base-vertex (P117)";
+        } else if (instanceIndex && !baseInstance) {
+            problem = "SV_InstanceID would include the first instance (DXC's default): compile the shader with "
+                      "-fvk-support-nonzero-base-instance (P117)";
         }
     }
 

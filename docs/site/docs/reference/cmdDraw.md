@@ -34,10 +34,10 @@ Index-buffer reads belong to `Stage::eVertex`: after writing indices with a copy
 order them with `cmdBarrier(cmd, Stage::eCopy, Stage::eVertex)` (or `Stage::eCompute` as the
 source) before the draw.
 
-**`firstVertex` and `vertexOffset` are not part of `SV_VertexID`** on any backend
-([P117](../design-notes/decisions.md#p117)). This is D3D12's rule, and RI's SPIR-V compile rule
-(`-fvk-support-nonzero-base-vertex`) gives Vulkan the same behavior. `SV_InstanceID` likewise
-leaves out `firstInstance`. A shader that needs an offset can take it from
+**`firstVertex` and `vertexOffset` are not part of `SV_VertexID`**, and **`firstInstance` is
+not part of `SV_InstanceID`**, on any backend ([P117](../design-notes/decisions.md#p117)). This
+is D3D12's rule, and RI's SPIR-V compile rule (`-fvk-support-nonzero-base-vertex`,
+`-fvk-support-nonzero-base-instance`) gives Vulkan the same behavior. A shader that needs an offset can take it from
 [root data](../concepts/root-data.md), or read `SV_StartVertexLocation` and
 `SV_StartInstanceLocation` (shader model 6.8).
 

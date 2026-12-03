@@ -89,9 +89,11 @@ CompiledShader compileShader(ShaderCompiler &compiler, const ShaderSource &sourc
     }
 #if EQUINE_BACKEND_VULKAN
     // RI's rule (P93, P94, P117): DX layout, samplers in their own set,
-    // SV_VertexID without the first vertex or vertex offset.
+    // SV_VertexID without the first vertex or vertex offset, SV_InstanceID
+    // without the first instance.
     args.insert(args.end(), {L"-spirv", L"-fspv-target-env=vulkan1.3", L"-fvk-use-dx-layout", L"-fvk-bind-sampler-heap",
-                             L"0", L"1", L"-fvk-support-nonzero-base-vertex"});
+                             L"0", L"1", L"-fvk-support-nonzero-base-vertex",
+                             L"-fvk-support-nonzero-base-instance"});
 #endif
     std::vector<LPCWSTR> pointers;
     for (const std::wstring &arg : args) {

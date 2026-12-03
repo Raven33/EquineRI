@@ -26,6 +26,7 @@ Shaders for RI must be compiled with these DXC options
 | `-fvk-use-dx-layout` | SPIR-V | use D3D12's buffer layout so one C++ struct fits both backends ([P54](../design-notes/decisions.md#p54)) |
 | `-fvk-bind-sampler-heap 0 1` | SPIR-V | place `SamplerDescriptorHeap` in set 1, binding 0, where RI's [heap](descriptors.md) binds it ([P94](../design-notes/decisions.md#p94)) |
 | `-fvk-support-nonzero-base-vertex` | SPIR-V | make `SV_VertexID` leave out the first vertex and vertex offset, as on D3D12 ([P117](../design-notes/decisions.md#p117)) |
+| `-fvk-support-nonzero-base-instance` | SPIR-V | make `SV_InstanceID` leave out the first instance, as on D3D12 ([P117](../design-notes/decisions.md#p117)) |
 
 Nothing is needed for DXIL beyond the common options. RI reads what it needs from DXIL with
 its own reader, even with reflection and debug information stripped
@@ -36,6 +37,7 @@ By hand:
 ```text
 dxc -T cs_6_6 -E main -HV 2021 -I shaders -spirv -fspv-target-env=vulkan1.3 \
     -fvk-use-dx-layout -fvk-bind-sampler-heap 0 1 -fvk-support-nonzero-base-vertex \
+    -fvk-support-nonzero-base-instance \
     -Fo my_shader.spv my_shader.hlsl
 dxc -T cs_6_6 -E main -HV 2021 -I shaders -Fo my_shader.dxil my_shader.hlsl
 ```
@@ -128,7 +130,8 @@ report a readable **programmer error** when:
 - on Vulkan, `SamplerDescriptorHeap` is at set 0, binding 1 (DXC's default): the message tells
   you to add `-fvk-bind-sampler-heap 0 1`;
 - on Vulkan, a shader reads `SV_VertexID` and was compiled without
-  `-fvk-support-nonzero-base-vertex` ([P117](../design-notes/decisions.md#p117));
+  `-fvk-support-nonzero-base-vertex`, or reads `SV_InstanceID` and was compiled without
+  `-fvk-support-nonzero-base-instance` ([P117](../design-notes/decisions.md#p117));
 - in `createGraphicsPipeline`, two stages declare different root data sizes.
 
 Root data larger than the device allows (`device.limits.maxRootDataSize`) is an **unsupported**

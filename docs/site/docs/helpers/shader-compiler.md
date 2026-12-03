@@ -39,7 +39,7 @@ Call `dxc` or the DXC library with RI's arguments, as `equine_add_shaders` does 
 - For both backends, pass `-T <profile> -E main -HV 2021 -I <RI's shaders directory>`
   (`equine_add_shaders` also passes `-WX`).
 - For Vulkan (SPIR-V), also pass `-spirv -fspv-target-env=vulkan1.3 -fvk-use-dx-layout -fvk-bind-sampler-heap 0 1
-  -fvk-support-nonzero-base-vertex`.
+  -fvk-support-nonzero-base-vertex -fvk-support-nonzero-base-instance`.
 - For D3D12 (DXIL), no extra arguments are required (`equine_add_shaders` adds
   `-Qstrip_reflect -Qstrip_debug` to prove RI does not need reflection). Library profiles
   (`lib_*`) compile to DXIL only and omit `-E`.

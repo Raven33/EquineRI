@@ -113,6 +113,7 @@ set(EQUINE_GPU_SHARED_TEST_NAMES
     texture.occlusion_and_statistics
     texture.indexed_draw_with_blending
     texture.vertex_id_excludes_offsets
+    texture.instance_id_excludes_first_instance
     texture.stencil_test
     texture.stencil_reference_command
     texture.mesh_shaders
@@ -204,7 +205,7 @@ function(equine_add_gpu_test_shaders exe)
                        "${dir}/ray_query.hlsl" "${dir}/atomic64.hlsl" "${dir}/grid_count.hlsl")
     equine_add_shaders(${exe} PROFILE vs_6_6 SOURCES "${dir}/fullscreen_vs.hlsl" "${dir}/link_vs.hlsl"
                        "${dir}/lines_vs.hlsl" "${dir}/triangle_vs.hlsl" "${dir}/point_vs.hlsl" "${dir}/patch_vs.hlsl"
-                       "${dir}/storage_raster_vs.hlsl")
+                       "${dir}/storage_raster_vs.hlsl" "${dir}/instance_vs.hlsl")
     equine_add_shaders(${exe} PROFILE ps_6_6 SOURCES "${dir}/solid_ps.hlsl" "${dir}/link_ps.hlsl" "${dir}/link_skip_ps.hlsl"
                        "${dir}/color_ps.hlsl" "${dir}/storage_raster_ps.hlsl")
     equine_add_shaders(${exe} PROFILE gs_6_6 SOURCES "${dir}/fullscreen_gs.hlsl" "${dir}/layered_gs.hlsl")
