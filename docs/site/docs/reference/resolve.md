@@ -44,7 +44,7 @@ The `ResolveMode` enum selects how the samples of a pixel are combined: `eAverag
   rendering section that loads the source and resolves it, because `vkCmdResolveImage` only
   averages color. Supported depth and stencil modes are read from
   `VkPhysicalDeviceDepthStencilResolveProperties`.
-- **D3D12**: RI records `ResolveSubresourceRegion` for each layer and plane, either after the
+- **D3D12**: RI records `ResolveSubresource` (color) or `ResolveSubresourceRegion` (depth and stencil) for each layer and plane, either after the
   rendering section in `cmdEndRendering` or directly in `cmdResolve`. Before and after the
   resolve, RI transitions the views into `D3D12_BARRIER_LAYOUT_RESOLVE_SOURCE` and
   `D3D12_BARRIER_LAYOUT_RESOLVE_DEST` and back to their resting layouts

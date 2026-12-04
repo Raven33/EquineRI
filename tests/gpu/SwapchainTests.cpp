@@ -112,11 +112,94 @@ void swapchainOn(int platform) {
     glfwTerminate();
 }
 
+// An MSAA color texture resolved straight into the swapchain image, at
+// cmdEndRendering (resolveTo) and with cmdResolve. Runs for a few seconds: on
+// NVIDIA, D3D12 removed the device (DXGI_ERROR_ACCESS_DENIED) 1.5 to 3.5 s in when
+// the color resolve used ResolveSubresourceRegion into a swapchain buffer.
+void resolveIntoScreenOn(int platform, uint32 samples) {
+    if (platform != GLFW_ANY_PLATFORM && glfwPlatformSupported(platform) != GLFW_TRUE) {
+        std::printf("platform not supported by GLFW here: skipped\n");
+        return;
+    }
+    glfwInitHint(GLFW_PLATFORM, platform);
+    glfwInitHint(GLFW_WAYLAND_LIBDECOR, GLFW_WAYLAND_DISABLE_LIBDECOR);
+    if (glfwInit() != GLFW_TRUE) {
+        std::printf("no display: skipped\n");
+        return;
+    }
+    glfwWindowHint(GLFW_CLIENT_API, GLFW_NO_API);
+    GLFWwindow *window = glfwCreateWindow(256, 192, "EquineRI swapchain resolve test", nullptr, nullptr);
+    if (window == nullptr) {
+        glfwTerminate();
+        std::printf("no window: skipped\n");
+        return;
+    }
+    RI::Device device = createTestDevice();
+    const RI::Window osWindow = gputest::windowOf(window);
+    const std::vector<RI::SurfaceFormat> formats = RI::surfaceFormats(device, osWindow);
+    EQ_CHECK(!formats.empty());
+    const RI::SurfaceFormat wanted{RI::Format::eBGRA8Unorm, RI::ColorSpace::eSrgb};
+    const RI::SurfaceFormat format = std::ranges::find(formats, wanted) != formats.end() ? wanted : formats.front();
+    if (!RI::formatSupported(device, format.format, RI::TextureUsage::eRenderTarget, samples)) {
+        std::printf("%u samples not supported: skipped\n", samples);
+        RI::destroyDevice(device);
+        glfwDestroyWindow(window);
+        glfwTerminate();
+        return;
+    }
+    int width = 0, height = 0;
+    glfwGetFramebufferSize(window, &width, &height);
+    RI::Swapchain swapchain = RI::createSwapchain(device, {.window = osWindow,
+                                                           .width = static_cast<uint32>(width),
+                                                           .height = static_cast<uint32>(height),
+                                                           .format = format});
+    Arena gpu{.memory = RI::allocateMemory(device, RI::MemoryKind::eGPU, 16 << 20)};
+    RI::Texture msaa = gputest::placeTexture(device, gpu, {.width = swapchain.width, .height = swapchain.height,
+                                                           .samples = samples, .format = format.format,
+                                                           .usage = RI::TextureUsage::eRenderTarget});
+    RI::CommandList cmd = RI::createCommandList(device);
+    RI::TimelinePoint last;
+    for (uint32 frame = 0; frame < 48; ++frame) {
+        glfwPollEvents();
+        RI::Texture screen = RI::acquire(device, swapchain);
+        RI::wait(device.graphicsQueue, last);
+        RI::resetCommandList(cmd);
+        RI::cmdBegin(cmd);
+        const bool section = frame % 2 == 0;
+        RI::cmdBeginRendering(cmd, {.colors = {{.view = msaa.view,
+                                                .load = RI::LoadOp::eClear,
+                                                .store = RI::StoreOp::eDontCare,
+                                                .clear = {.color = {0.2f, 0.4f, 0.6f, 1.0f}},
+                                                .resolveTo = section ? screen.view : RI::TextureView{}}}});
+        RI::cmdEndRendering(cmd);
+        if (!section) {
+            RI::cmdBarrier(cmd, RI::Stage::eRenderTarget, RI::Stage::eRenderTarget);
+            RI::cmdResolve(cmd, msaa.view, screen.view, RI::ResolveMode::eAverage);
+        }
+        RI::cmdEnd(cmd);
+        last = RI::submit(device.graphicsQueue, cmd);
+        RI::present(device.graphicsQueue, swapchain);
+    }
+    RI::wait(device.graphicsQueue, last);
+
+    RI::destroyCommandList(device, cmd);
+    RI::destroyTexture(device, msaa);
+    RI::freeMemory(device, gpu.memory);
+    RI::destroySwapchain(device, swapchain);
+    RI::destroyDevice(device);
+    glfwDestroyWindow(window);
+    glfwTerminate();
+}
+
 } // namespace
 
 #if defined(_WIN32)
 EQ_TEST(window, swapchain) { swapchainOn(GLFW_PLATFORM_WIN32); }
+EQ_TEST(window, resolve_into_screen_4x) { resolveIntoScreenOn(GLFW_PLATFORM_WIN32, 4); }
+EQ_TEST(window, resolve_into_screen_8x) { resolveIntoScreenOn(GLFW_PLATFORM_WIN32, 8); }
 #else
 EQ_TEST(window, swapchain_x11) { swapchainOn(GLFW_PLATFORM_X11); }
+EQ_TEST(window, resolve_into_screen_x11) { resolveIntoScreenOn(GLFW_PLATFORM_X11, 4); }
 EQ_TEST(window, swapchain_wayland) { swapchainOn(GLFW_PLATFORM_WAYLAND); }
+EQ_TEST(window, resolve_into_screen_wayland) { resolveIntoScreenOn(GLFW_PLATFORM_WAYLAND, 4); }
 #endif

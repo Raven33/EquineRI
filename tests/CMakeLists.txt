@@ -151,9 +151,9 @@ set(EQUINE_GPU_SHARED_TEST_NAMES
     texture.unlisted_view_format_reports
 )
 if (WIN32)
-    list(APPEND EQUINE_GPU_SHARED_TEST_NAMES window.swapchain)
+    list(APPEND EQUINE_GPU_SHARED_TEST_NAMES window.swapchain window.resolve_into_screen_4x window.resolve_into_screen_8x)
 else()
-    list(APPEND EQUINE_GPU_SHARED_TEST_NAMES window.swapchain_x11 window.swapchain_wayland)
+    list(APPEND EQUINE_GPU_SHARED_TEST_NAMES window.swapchain_x11 window.swapchain_wayland window.resolve_into_screen_x11 window.resolve_into_screen_wayland)
 endif()
 set(EQUINE_GPU_SHARED_ABORT_TESTS
     "texture.unlisted_view_format_reports|programmer error: createView: format"

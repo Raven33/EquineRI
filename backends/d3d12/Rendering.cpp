@@ -151,7 +151,7 @@ UINT planeSubresource(const TextureView &view, uint32 layer, uint32 plane) {
 }
 
 // A resolve (P52, P76): both views switch to the resolve layouts and back
-// (exact/full halves, P68); one ResolveSubresourceRegion per layer and plane.
+// (exact/full halves, P68); one resolve call per layer and plane.
 void resolveInto(ID3D12GraphicsCommandList7 *l, const TextureView &src, const TextureView &dst, ResolveMode mode) {
     enter(l, src, D3D12_BARRIER_LAYOUT_RESOLVE_SOURCE, D3D12_BARRIER_SYNC_RESOLVE,
           D3D12_BARRIER_ACCESS_RESOLVE_SOURCE, false);
@@ -163,8 +163,20 @@ void resolveInto(ID3D12GraphicsCommandList7 *l, const TextureView &src, const Te
     const uint32 planes = hasStencil(src.format) ? 2 : 1;
     auto *srcResource = static_cast<ID3D12Resource *>(src.internal.resource);
     auto *dstResource = static_cast<ID3D12Resource *>(dst.internal.resource);
+    // Color resolves average (P52) and take the older ResolveSubresource: with
+    // ResolveSubresourceRegion the NVIDIA driver removed the device
+    // (DXGI_ERROR_ACCESS_DENIED) a few frames after a swapchain buffer was
+    // first resolved into, while a texture of RI's own was fine. Depth and
+    // stencil need the modes only the Region call has.
+    const bool plainColor = !isDepthFormat(src.format) && d3dMode == D3D12_RESOLVE_MODE_AVERAGE;
     for (uint32 layer = 0; layer < src.internal.layerCount; ++layer) {
         for (uint32 plane = 0; plane < planes; ++plane) {
+            if (plainColor) {
+                l->ResolveSubresource(dstResource, planeSubresource(dst, layer, plane), srcResource,
+                                      planeSubresource(src, layer, plane),
+                                      static_cast<DXGI_FORMAT>(dxgiFormat(src.format)));
+                continue;
+            }
             l->ResolveSubresourceRegion(dstResource, planeSubresource(dst, layer, plane), 0, 0, srcResource,
                                         planeSubresource(src, layer, plane), nullptr,
                                         static_cast<DXGI_FORMAT>(dxgiFormat(src.format)), d3dMode);
