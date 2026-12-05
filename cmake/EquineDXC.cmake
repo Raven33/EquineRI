@@ -87,8 +87,11 @@ function(equine_add_shaders target)
                 OUTPUT "${out_dir}/${name}.dxil"
                 COMMAND "${CMAKE_COMMAND}" -E make_directory "${out_dir}"
                 COMMAND "${EQUINE_DXC_EXECUTABLE}" -T ${ARG_PROFILE} -HV 2021 -I "${EQUINE_SHADER_INCLUDE_DIR}" -WX
+                        -M -MF "${out_dir}/${name}.d" -Fo "${out_dir}/${name}.dxil" "${source}"
+                COMMAND "${EQUINE_DXC_EXECUTABLE}" -T ${ARG_PROFILE} -HV 2021 -I "${EQUINE_SHADER_INCLUDE_DIR}" -WX
                         -Qstrip_reflect -Qstrip_debug -Fo "${out_dir}/${name}.dxil" "${source}"
                 DEPENDS "${source}" ${equine_includes}
+                DEPFILE "${out_dir}/${name}.d"
                 COMMENT "Compiling ${name} (${ARG_PROFILE}) to DXIL"
                 VERBATIM
             )
@@ -100,14 +103,23 @@ function(equine_add_shaders target)
             # without the first instance, as D3D12 (P117).
             set(spirv_rules -fvk-bind-sampler-heap 0 1 -fvk-support-nonzero-base-vertex
                 -fvk-support-nonzero-base-instance)
+            # Every file the source includes, the user's too: DXC lists them
+            # (-M -MF, which compiles nothing) once per output, since __spirv__
+            # can change the includes, into one depfile naming the .spv.
             add_custom_command(
                 OUTPUT "${out_dir}/${name}.spv" "${out_dir}/${name}.dxil"
                 COMMAND "${CMAKE_COMMAND}" -E make_directory "${out_dir}"
+                COMMAND "${EQUINE_DXC_EXECUTABLE}" ${common} -spirv -M -MF "${out_dir}/${name}.spv.d"
+                        -Fo "${out_dir}/${name}.spv" "${source}"
+                COMMAND "${EQUINE_DXC_EXECUTABLE}" ${common} -M -MF "${out_dir}/${name}.dxil.d"
+                        -Fo "${out_dir}/${name}.spv" "${source}"
+                COMMAND "${CMAKE_COMMAND}" -E cat "${out_dir}/${name}.spv.d" "${out_dir}/${name}.dxil.d" > "${out_dir}/${name}.d"
                 COMMAND "${EQUINE_DXC_EXECUTABLE}" ${common} -spirv -fspv-target-env=vulkan1.3 -fvk-use-dx-layout
                         ${spirv_rules} -Fo "${out_dir}/${name}.spv" "${source}"
                 COMMAND "${EQUINE_DXC_EXECUTABLE}" ${common} -Qstrip_reflect -Qstrip_debug
                         -Fo "${out_dir}/${name}.dxil" "${source}"
                 DEPENDS "${source}" ${equine_includes}
+                DEPFILE "${out_dir}/${name}.d"
                 COMMENT "Compiling ${name} (${ARG_PROFILE}) to SPIR-V and DXIL"
                 VERBATIM
             )

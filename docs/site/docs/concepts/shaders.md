@@ -55,7 +55,9 @@ equine_add_shaders(my_app PROFILE cs_6_6 SOURCES "${CMAKE_CURRENT_SOURCE_DIR}/my
 
 The compiled files are written to `<build>/shaders/`, and `EQUINE_SHADER_DIR` is defined on
 the target with that path. `equine_add_shaders` is always available when RI is configured
-(including from a parent CMake project).
+(including from a parent CMake project). A shader is recompiled when it or any file it
+includes changes, your own `.hlsli` files included: DXC lists the includes into a depfile
+next to the output.
 
 ## HLSL that works on both backends
 
