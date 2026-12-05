@@ -43,7 +43,10 @@ The switch is exposed to your code as the preprocessor macro `EQUINE_VALIDATION`
       the [error channel](error-channel.md) as programmer errors; all other messages
       (warnings, performance messages, and non-validation errors such as loader errors from a
       stale driver manifest) are printed to standard error with an `[EquineRI] Vulkan warning:`
-      or `[EquineRI] Vulkan error:` prefix instead of aborting.
+      or `[EquineRI] Vulkan error:` prefix instead of aborting. Two notes the layer prints
+      about RI's own settings on every run are dropped (`VALIDATION-SETTINGS`: GPU-AV with
+      core checks, printf to stdout; `WARNING-Setting-Limit-Adjusted`: the descriptor limit
+      GPU-AV raises), so a clean run prints no warning.
     - `VK_EXT_device_fault` is enabled when the GPU supports it, for GPU crash diagnostics
       ([P53](../design-notes/decisions.md#p53)).
     - Layer settings enable GPU-assisted validation (`gpuav_enable`, unless disabled via

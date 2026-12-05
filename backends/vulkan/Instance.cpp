@@ -65,6 +65,15 @@ VKAPI_ATTR VkBool32 VKAPI_CALL onValidationMessage(VkDebugUtilsMessageSeverityFl
                                                    const VkDebugUtilsMessengerCallbackDataEXT *data,
                                                    void * /*user*/) {
     const char *message = data != nullptr && data->pMessage != nullptr ? data->pMessage : "(no message)";
+    // The layer's notes on RI's own settings, not on the program: GPU-AV with
+    // core checks and printf to stdout (VALIDATION-SETTINGS), and the descriptor
+    // limit GPU-AV raises (WARNING-Setting-Limit-Adjusted). Printed on every
+    // run, they looked like real warnings.
+    if (data != nullptr && data->pMessageIdName != nullptr &&
+        (std::strcmp(data->pMessageIdName, "VALIDATION-SETTINGS") == 0 ||
+         std::strcmp(data->pMessageIdName, "WARNING-Setting-Limit-Adjusted") == 0)) {
+        return VK_FALSE;
+    }
     const bool error = (severity & VK_DEBUG_UTILS_MESSAGE_SEVERITY_ERROR_BIT_EXT) != 0;
     if (error && (types & VK_DEBUG_UTILS_MESSAGE_TYPE_VALIDATION_BIT_EXT) != 0) {
         reportError(ErrorCategory::eProgrammerError, std::format("Vulkan validation: {}", message));
