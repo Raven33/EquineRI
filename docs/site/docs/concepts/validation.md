@@ -70,7 +70,8 @@ The switch is exposed to your code as the preprocessor macro `EQUINE_VALIDATION`
       asking you to check that the Agility SDK runtime (`D3D12\d3d12SDKLayers.dll`) is next
       to the executable.
     - Debug-layer error and corruption messages go to the [error channel](error-channel.md)
-      through `ID3D12InfoQueue1` as programmer errors; warnings are printed to standard error.
+      through `ID3D12InfoQueue1` as programmer errors; warnings are printed to standard error,
+      except the note that a clear has no optimized clear value: RI's textures never take one.
       If `ID3D12InfoQueue1` is unavailable, RI prints a notice to standard error and debug
       messages reach only the debugger output.
     - The DXGI debug factory (`DXGI_CREATE_FACTORY_DEBUG`) is not used because it requires

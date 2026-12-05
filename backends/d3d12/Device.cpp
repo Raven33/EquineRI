@@ -63,8 +63,15 @@ void enableValidationOnce() {
 // Debug-layer messages (P21): errors and corruption go to the error channel as
 // programmer errors; warnings are printed.
 void CALLBACK onDebugMessage(D3D12_MESSAGE_CATEGORY /*category*/, D3D12_MESSAGE_SEVERITY severity,
-                             D3D12_MESSAGE_ID /*id*/, LPCSTR description, void * /*context*/) {
+                             D3D12_MESSAGE_ID id, LPCSTR description, void * /*context*/) {
     const char *message = description != nullptr ? description : "(no message)";
+    // RI passes no optimized clear value at texture creation (TextureDesc has
+    // none), so every clear drew "did not pass any clear value", thousands of
+    // times per sample run. Nothing the program can act on.
+    if (id == D3D12_MESSAGE_ID_CLEARRENDERTARGETVIEW_MISMATCHINGCLEARVALUE ||
+        id == D3D12_MESSAGE_ID_CLEARDEPTHSTENCILVIEW_MISMATCHINGCLEARVALUE) {
+        return;
+    }
     if (severity == D3D12_MESSAGE_SEVERITY_CORRUPTION || severity == D3D12_MESSAGE_SEVERITY_ERROR) {
         reportError(ErrorCategory::eProgrammerError, std::format("D3D12 debug layer: {}", message));
     }
