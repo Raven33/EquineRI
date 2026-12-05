@@ -101,11 +101,21 @@ ShaderInfo reflect(Bytecode bytecode, SpvReflectShaderStageFlagBits stage, const
     // SV_VertexID and SV_InstanceID (P117): DXC's defaults are gl_VertexIndex
     // and gl_InstanceIndex, which include the first vertex, vertex offset and
     // first instance; RI's rule subtracts gl_BaseVertex and gl_BaseInstance.
+    // A shader that adds SV_StartVertexLocation or SV_StartInstanceLocation
+    // back has the subtraction folded away, so the base built-in is gone; the
+    // DrawParameters capability DXC added for it stays, and is taken as the
+    // rule's mark. Not caught: a shader compiled without the rule that reads
+    // both SV_InstanceID and SV_StartInstanceLocation (or the vertex pair)
+    // looks like one compiled with it.
     if (problem.empty()) {
+        bool drawParameters = false;
+        for (uint32 i = 0; i < module.capability_count; ++i) {
+            drawParameters |= module.capabilities[i].value == SpvCapabilityDrawParameters;
+        }
         bool vertexIndex = false;
-        bool baseVertex = false;
+        bool baseVertex = drawParameters;
         bool instanceIndex = false;
-        bool baseInstance = false;
+        bool baseInstance = drawParameters;
         for (uint32 i = 0; i < module.input_variable_count; ++i) {
             const SpvBuiltIn builtIn = static_cast<SpvBuiltIn>(module.input_variables[i]->built_in);
             vertexIndex |= builtIn == SpvBuiltInVertexIndex;

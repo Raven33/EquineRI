@@ -39,7 +39,10 @@ not part of `SV_InstanceID`**, on any backend ([P117](../design-notes/decisions.
 is D3D12's rule, and RI's SPIR-V compile rule (`-fvk-support-nonzero-base-vertex`,
 `-fvk-support-nonzero-base-instance`) gives Vulkan the same behavior. A shader that needs an offset can take it from
 [root data](../concepts/root-data.md), or read `SV_StartVertexLocation` and
-`SV_StartInstanceLocation` (shader model 6.8).
+`SV_StartInstanceLocation` (shader model 6.8) and add them: `SV_InstanceID +
+SV_StartInstanceLocation` is the instance index counted from 0 at the buffer's start, the way
+an indirect record's `firstInstance` selects per-instance data. Such a shader still needs RI's
+compile rule on Vulkan; without it the offset is counted twice.
 
 **Mesh draws** (requires `device.limits.meshShaders`): with a mesh pipeline set,
 `RI::cmdDrawMesh(cmd, x, y, z)` launches `x * y * z` thread groups of the task shader, or of

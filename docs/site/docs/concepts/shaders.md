@@ -131,7 +131,11 @@ report a readable **programmer error** when:
   you to add `-fvk-bind-sampler-heap 0 1`;
 - on Vulkan, a shader reads `SV_VertexID` and was compiled without
   `-fvk-support-nonzero-base-vertex`, or reads `SV_InstanceID` and was compiled without
-  `-fvk-support-nonzero-base-instance` ([P117](../design-notes/decisions.md#p117));
+  `-fvk-support-nonzero-base-instance` ([P117](../design-notes/decisions.md#p117)). RI sees the
+  flags through the `DrawParameters` capability DXC adds with them, so a shader that adds
+  `SV_StartVertexLocation` or `SV_StartInstanceLocation` back is accepted. One case is not
+  caught: a shader compiled without the flags that reads both `SV_InstanceID` and
+  `SV_StartInstanceLocation` (or the vertex pair) counts the offset twice;
 - in `createGraphicsPipeline`, two stages declare different root data sizes.
 
 Root data larger than the device allows (`device.limits.maxRootDataSize`) is an **unsupported**
