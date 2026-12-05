@@ -128,6 +128,7 @@ set(EQUINE_GPU_SHARED_TEST_NAMES
     texture.stage_link
     texture.line_strip
     texture.wireframe
+    texture.front_face_winding
     texture.depth_bias
     texture.depth_clamp
     texture.geometry_shader

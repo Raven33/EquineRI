@@ -63,7 +63,11 @@ texture is at clip-space `(-1, 1)`.
 Vulkan's clip space has y pointing down. RI flips it with a **negative viewport height** (a
 standard Vulkan 1.1 feature): the viewport starts at the bottom of the target and has height
 `-height`. The projected winding of triangles is flipped with it, so `frontCounterClockwise`
-means the same thing on both backends.
+means the same thing on both backends: a triangle is counter-clockwise when its vertices turn
+counter-clockwise on screen, that is in clip space with y up. A port of a Vulkan program that
+negates y to undo Vulkan's y-down clip space also mirrors its triangles, so it needs the
+opposite of the original's front-face setting. Test `texture.front_face_winding` checks the
+rule.
 
 ## Read-only depth
 

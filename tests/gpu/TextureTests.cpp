@@ -1563,6 +1563,20 @@ EQ_TEST(texture, wireframe) {
     EQ_CHECK(lit(wire) > kSize && lit(wire) < lit(solid));
 }
 
+// Winding is judged with clip space's y up, as seen on screen: triangle_vs's
+// triangle is counter-clockwise there, so with back faces culled it is drawn
+// only when frontCounterClockwise is set (rendering.md, graphicsPipeline.md).
+EQ_TEST(texture, front_face_winding) {
+    Fixture f;
+    std::vector<std::byte> vs = loadShader("triangle_vs"), ps = loadShader("solid_ps");
+    const std::vector<float> ccw = drawAndRead(
+        f, {.vertex = vs, .pixel = ps, .cull = RI::CullMode::eBack, .frontCounterClockwise = true}, 3, 0.5f);
+    const std::vector<float> cw = drawAndRead(
+        f, {.vertex = vs, .pixel = ps, .cull = RI::CullMode::eBack, .frontCounterClockwise = false}, 3, 0.5f);
+    EQ_CHECK(texel(ccw, kSize / 2, kSize / 2, 0) > 0.5f);
+    EQ_CHECK(lit(cw) == 0);
+}
+
 // Depth bias (P102): a second draw at the same depth fails eLess, unless
 // biased towards the viewer.
 EQ_TEST(texture, depth_bias) {
