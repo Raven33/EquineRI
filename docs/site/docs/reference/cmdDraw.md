@@ -25,7 +25,9 @@ called **vertex pulling**. A full-screen triangle needs no buffer data at all:
 **Indexed draws:** `RI::cmdSetIndexBuffer(cmd, buffer, offset, format)` binds a buffer of
 16-bit (`IndexFormat::eUint16`) or 32-bit (`IndexFormat::eUint32`) indices. The buffer must
 have `BufferUsage::eIndex`, and `offset` must be a multiple of the index size (2 or 4 bytes)
-and less than the buffer size. `RI::cmdDrawIndexed(cmd, indexCount, instanceCount, firstIndex,
+and less than the buffer size. It may be called inside or outside a section, and the buffer
+stays set for the rest of the command list, across pipelines and sections, until the next
+`cmdSetIndexBuffer`. `RI::cmdDrawIndexed(cmd, indexCount, instanceCount, firstIndex,
 vertexOffset, firstInstance)` then draws `indexCount` indices starting at `firstIndex`,
 repeated `instanceCount` times. Each vertex shader invocation receives `SV_VertexID` equal to
 the index value: the shader still pulls its own vertex data, while the

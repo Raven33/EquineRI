@@ -37,7 +37,9 @@ has finished using them ([P20](../design-notes/decisions.md#p20)).
 
 Anything you replace while frames are in flight, such as a depth texture after the window is
 resized, follows the same rule: wait for the `TimelinePoint` values returned by `endFrame` (or keep
-the old resource alive until those points are reached) before destroying it.
+the old resource alive until those points are reached) before destroying it. `ring.points` holds
+each list's last point, so waiting for all of them (`for (TimelinePoint p : ring.points)
+RI::wait(device.graphicsQueue, p);`) waits for every frame in flight without destroying the ring.
 
 ## Rules and errors
 

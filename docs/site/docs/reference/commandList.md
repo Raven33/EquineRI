@@ -25,6 +25,12 @@ A typical command list lifecycle is: create the list once, then repeat
 [`cmdBegin`](cmdBegin.md), record commands, `cmdEnd`, `submit` once, wait for its timeline
 point, and `resetCommandList`.
 
+A `CommandList` is a handle plus the list's **recording state** (the current pipeline, its root
+data size, the open rendering section, the heap), held by value. Pass it by reference; do not
+copy it while it records, since commands recorded through one copy would not update the other's
+state. Several lists may be open at once on the device thread: each records on its own, and
+their work runs in the order they are submitted.
+
 ## Signature
 
 --8<-- "generated/signatures/RI.createCommandList.md"

@@ -6,7 +6,7 @@
 
 - `uploadBuffer(device, dst, offset, data, size)` copies `size` bytes from `data` into `dst` at `offset` (`dst` requires `BufferUsage::eCopyDst`).
 - `readbackBuffer(device, src, offset, size)` copies `size` bytes from `src` at `offset` and returns them as a `std::vector<std::byte>` (`src` requires `BufferUsage::eCopySrc`).
-- `uploadTexture(device, dst, texels)` uploads tightly packed texels into texture view `dst` (its texture requires `TextureUsage::eCopyDst`).
+- `uploadTexture(device, dst, texels)` uploads tightly packed texels into texture view `dst` (its texture requires `TextureUsage::eCopyDst`). It does not discard the texture: when the texture was placed where another resource lived (the memory allocator's `needsDiscard`), record [`cmdDiscard`](../reference/cmdDiscard.md) in a command list submitted before the upload, or validation reports the copy.
 - `readbackTexture(device, src)` reads the texels of texture view `src` back and returns them tightly packed as a `std::vector<std::byte>` (its texture requires `TextureUsage::eCopySrc`).
 
 Each call allocates its own temporary staging `Memory` (`MemoryKind::eUpload` or

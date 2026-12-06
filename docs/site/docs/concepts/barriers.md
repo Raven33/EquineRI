@@ -53,6 +53,11 @@ A barrier is needed **between a write and a later access** (read or write) of th
 The `before` side covers everything recorded earlier, **including earlier submissions**: a
 command list that reads what a previous submission wrote starts with a barrier too.
 
+A **read followed by a write** of the same memory needs one too (write-after-read): the write
+must not start before the read has finished. Write it with the reading stages as `before`: a
+texture sampled by pixel shaders in one frame and written by a compute shader in the next takes
+`cmdBarrier(cmd, Stage::ePixel, Stage::eCompute)` before the write.
+
 Two reads never need a barrier. Two dispatches that write different buffers and read nothing
 of each other need none either.
 
@@ -75,6 +80,15 @@ unified layouts (or `eGeneral` mode) there is no switch, and the barrier is what
 next reads. On D3D12, global barriers cannot name attachment accesses, so `Stage::eRenderTarget`
 and `Stage::eDepthStencil` add nothing there, and a barrier whose `before` or `after` holds only
 attachment stages records nothing.
+
+The same goes **before** a section that writes an attachment earlier work wrote or read: a
+depth texture cleared and written by every frame, or a target sampled in one frame and rendered
+to in the next. With frames in flight, the previous frame's commands may still run while the
+next frame's section starts. Where RI switches layouts, its switch into the section waits for
+all earlier work on the GPU, so the barrier adds nothing; on Vulkan with unified layouts
+there is no switch, and the barrier is what orders them. One barrier at the start of the frame
+covers every attachment the frame rewrites:
+`cmdBarrier(cmd, Stage::ePixel | Stage::eRenderTarget | Stage::eDepthStencil, Stage::eRenderTarget | Stage::eDepthStencil)`.
 
 ## The CPU side: nothing to do
 

@@ -10,7 +10,9 @@ Record texture and buffer clears outside [rendering sections](cmdBeginRendering.
 
 - `RI::cmdClearTexture(cmd, view, value)` sets every texel of `view` to `value`: it uses
   `value.color` for color textures (pass whole numbers for integer formats) and `value.depth`
-  and `value.stencil` for depth-stencil textures.
+  and `value.stencil` for depth-stencil textures. `value.color` is `float`, which holds whole
+  numbers exactly only up to 2^24: an integer texture cannot be cleared to `0xFFFFFFFF` this
+  way. Write such values with a compute shader instead.
 - `RI::cmdClearBuffer(cmd, buffer, value, offset, size)` sets every 32-bit word in a buffer
   range to `value`, interpreted as a raw bit pattern (for example, `0x3f800000` is `1.0f`).
   Omitting `offset` and `size` clears the whole buffer, and `size = kWholeSize` clears from

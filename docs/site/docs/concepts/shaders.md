@@ -57,11 +57,13 @@ The compiled files are written to `<build>/shaders/`, and `EQUINE_SHADER_DIR` is
 the target with that path. `equine_add_shaders` is always available when RI is configured
 (including from a parent CMake project). A shader is recompiled when it or any file it
 includes changes, your own `.hlsli` files included: DXC lists the includes into a depfile
-next to the output.
+next to the output. Outputs are named after the file alone (`triangle_vert.hlsl` →
+`triangle_vert.spv`), so two shaders with the same file name in different directories stop
+the configure with an error: give them different names.
 
 ## HLSL that works on both backends
 
-Three HLSL features compile on both targets but behave differently unless you follow these rules:
+These HLSL features compile on both targets but behave differently, or fail on one, unless you follow these rules:
 
 - **Pass values from the vertex to the pixel shader in one struct**: see
   [below](#values-passed-to-the-pixel-shader).
@@ -69,7 +71,24 @@ Three HLSL features compile on both targets but behave differently unless you fo
   read column by column unless declared `row_major`, on both backends (because
   `-fvk-use-dx-layout` gives SPIR-V D3D12's layout). With `mul(matrix, vector)`, store the matrix
   column by column from C++ (GLM's layout), or declare it `row_major float4x4` if your C++
-  matrices are stored row by row. A wrong choice is silent: the image is just wrong.
+  matrices are stored row by row. A wrong choice is silent: the image is just wrong. Put
+  `row_major` on a struct member (`struct M { row_major float4x4 m; }`): DXC ignores it without
+  a warning on a template argument (`StructuredBuffer<row_major float4x4>`).
+- **Structured buffers are packed tightly**, as a C struct with 4-byte alignment, on both
+  backends: a `float3` takes 12 bytes, and `struct { float3 a; float b; float3 c; float2 d; }`
+  has a 36-byte stride. Constant buffers and root data follow other rules
+  ([root data](root-data.md#one-c-struct-for-both-backends)).
+- **Indexing an array in a constant buffer by a run-time value fails the SPIR-V compile** with
+  the pinned DXC (`VUID-StandaloneSpirv-None-10684` on a `ConstantBuffer<T>` taken from
+  `ResourceDescriptorHeap`), even for `float4` arrays. Copy the array into a local variable and
+  index that, or keep indexed data in a `StructuredBuffer<T>`.
+- **Pixel shaders may write `RWTexture2D` and `RWStructuredBuffer` views and use atomics** on
+  both backends (Vulkan's `fragmentStoresAndAtomics`, on by RI wherever the GPU has it, which
+  every desktop GPU does). **`SV_ClipDistance`** outputs work the same way (`shaderClipDistance`).
+- **Reading back through `RWTexture2D<T>`** (a load, not only a store) is not covered by
+  `formatSupported(..., TextureUsage::eStorage)`, which checks that a shader can write the
+  format. Loads of 8- and 16-bit formats depend on the GPU (Vulkan: storage reads without a
+  format; D3D12: typed UAV loads); read through a `ReadView` of the same texture when you can.
 - **Clip space matches D3D12 on both backends:** y points up, and depth runs from 0 (near) to 1
   (far). Build projection matrices for a 0-to-1 depth range (with GLM, define
   `GLM_FORCE_DEPTH_ZERO_TO_ONE`), not OpenGL's -1-to-1 range

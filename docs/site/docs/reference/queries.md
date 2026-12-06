@@ -40,7 +40,13 @@ the native APIs ([native access](../native/index.md)) when you need them.
 Copy query results to a buffer with [`cmdResolveQueries`](timestamps.md) (each occlusion query
 result takes 8 bytes; each counter-query result takes `layout.size` bytes), read them after the
 submission reaches its [timeline point](../concepts/timeline.md), and reset the queries with
-[`resetQueries`](queryPool.md).
+[`resetQueries`](queryPool.md). As for timestamps, no barrier is needed between `cmdEndQuery`
+and `cmdResolveQueries`: the resolve waits for each query's result. The resolve writes the
+buffer as a copy, so a shader or an indirect draw that reads the results on the GPU needs
+`cmdBarrier(cmd, Stage::eCopy, ...)` first. Results reach the CPU only through a resolve; there
+is no call that reads a query pool directly (Vulkan's `vkGetQueryPoolResults`). With frames in
+flight, give each frame its own range of queries and of the result buffer, as with any
+per-frame data.
 
 ## Signature
 

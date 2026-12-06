@@ -21,7 +21,9 @@ Step by step, `createDevice`:
 2. finds your GPU again by its `id`, and checks it still meets RI's requirements;
 3. creates the native device with **every feature the GPU supports turned on** (except robustness and
    capture/replay), so Vulkan behaves like D3D12, which has no feature list
-   ([P60](../design-notes/decisions.md#p60));
+   ([P60](../design-notes/decisions.md#p60)). On Vulkan this covers the core features and those
+   of the extensions RI enables; another extension's features (fragment shader barycentrics,
+   for example) are turned on through native device additions ([native access](../native/index.md));
 4. gets one **graphics queue** (Vulkan: from a queue family with graphics and compute; D3D12:
    a DIRECT queue);
 5. prepares what the rest of RI needs: the queue's timeline (a Vulkan timeline semaphore or a

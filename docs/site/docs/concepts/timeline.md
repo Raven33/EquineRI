@@ -184,6 +184,11 @@ The rule is simple but repetitive. The helpers take points so you do not have to
 
 ## Things that trip people up
 
+- **Points are not a count of your submissions.** RI's own submissions take values too
+  (`acquire` and `present` on Vulkan, the transfer helpers, RI's internal setup), so the point
+  after yours may be more than one higher. Keep the points `submit` returns and compare or wait
+  on them; do not compute them.
+
 - **A point belongs to one queue.** Ask about it on the queue whose `submit` returned it.
   In this version there is only `device.graphicsQueue`
   ([P37](../design-notes/decisions.md#p37)); with more queues, each will have its own

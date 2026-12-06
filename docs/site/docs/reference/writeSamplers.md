@@ -24,7 +24,7 @@ heap with `samplerCount` slots.
 | `minFilter`, `magFilter`, `mipFilter` | `eNearest` or `eLinear` | `eLinear` |
 | `addressU`, `addressV`, `addressW` | `eRepeat`, `eMirror`, `eClamp` (to the edge), `eBorder` | `eRepeat` |
 | `mipLodBias`, `minLod`, `maxLod` | level-of-detail bias and clamp | `0`, `0`, `1000` (all mips) |
-| `maxAnisotropy` | `1` (off) to `16`; when above `1`, min, mag, and mip filtering are forced to linear | `1` |
+| `maxAnisotropy` | `1` (off) to `16`; when above `1`, min, mag, and mip filtering are forced to linear. Every desktop GPU honours 16 (D3D12 requires it; Vulkan GPUs with `samplerAnisotropy`, which RI turns on, allow at least 16) | `1` |
 | `compare` | comparison function for shadow-map sampling (`SamplerComparisonState`) | none |
 | `border` | `eTransparentBlack`, `eOpaqueBlack`, `eOpaqueWhite`, used when an address mode is `eBorder` | `eTransparentBlack` |
 | `reduction` | how filtered texels combine: `eAverage`, or `eMin` / `eMax` when `device.limits.samplerMinMax` is true | `eAverage` |

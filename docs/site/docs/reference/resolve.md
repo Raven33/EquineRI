@@ -16,6 +16,11 @@ pixel's samples into a single value ([P52](../design-notes/decisions.md#p52),
 - **As a standalone command**: call `RI::cmdResolve(cmd, src, dst, mode)` outside any rendering
   section.
 
+With `resolveTo`, `StoreOp::eDontCare` on the multisampled attachment is the usual choice when
+only the resolved image is used afterwards: the resolve still reads every sample (Vulkan resolves
+before the store operation; D3D12, where RI resolves right after the section, ignores it). The
+multisampled contents are undefined afterwards.
+
 The `ResolveMode` enum selects how the samples of a pixel are combined: `eAverage`, `eMin`,
 `eMax`, or `eSampleZero`.
 

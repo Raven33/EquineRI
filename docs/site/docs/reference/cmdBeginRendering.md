@@ -22,7 +22,8 @@ Each attachment has a `view` (of a texture with `TextureUsage::eRenderTarget` fo
 default `eLoad`), a store operation (`eStore`, `eDontCare`; default `eStore`), and a `clear`
 value used when the load operation is `eClear`. A depth attachment also has `stencilLoad` and
 `stencilStore`, and the read-only flags `depthReadOnly` and `stencilReadOnly`
-([P75](../design-notes/decisions.md#p75)). Any attachment may name a single-sampled
+([P75](../design-notes/decisions.md#p75)); with a format that has no stencil (`eD16Unorm`,
+`eD32Float`) the stencil fields are ignored, `eClear` included. Any attachment may name a single-sampled
 `resolveTo` view and a `resolveMode` so `cmdEndRendering` [resolves](resolve.md) the
 multisampled attachment into it ([P52](../design-notes/decisions.md#p52)). Shaders may sample
 the depth texture during a read-only section only if the texture was created with

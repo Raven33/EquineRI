@@ -74,6 +74,25 @@ RWTexture2D<float4> target = ResourceDescriptorHeap[root.targetSlot];
 
 Shaders read and write textures without layout transitions or declared resource states (you still use `cmdBarrier` to synchronize writes before reads).
 
+The view decides the HLSL type ([`writeDescriptors`](../reference/writeDescriptors.md)):
+
+| View of | Read (`ReadView`) | Write (`ReadWriteView`) |
+|---|---|---|
+| one layer | `Texture2D<T>` | `RWTexture2D<T>` |
+| several layers | `Texture2DArray<T>` | `RWTexture2DArray<T>` |
+| a multisampled texture | `Texture2DMS<T>` (`Texture2DMSArray<T>` with layers), read sample by sample with `.Load(coord, sample)` | — |
+| whole cubes | `TextureCube<T>` (`TextureCubeArray<T>`) | `RWTexture2DArray<T>` (six faces per cube) |
+| a 3D texture | `Texture3D<T>` | `RWTexture3D<T>` |
+
+A `ReadWriteView` writes **one mip**: give it a view of one mip ([`createView`](../reference/view.md)),
+one view per mip you write, as for mip generation. A `ReadView` may cover any mip range.
+
+**Linear filtering** depends on the format: every format in the table below filters on
+D3D12, but on Vulkan the 32-bit float formats (`eR32Float`, `eRG32Float`, `eRGBA32Float`)
+filter linearly only on some GPUs, and `formatSupported` cannot ask about filtering. Use a
+16-bit float format, or point sampling with filtering in the shader, when a 32-bit texture
+must be filtered portably.
+
 ## Discard and aliasing
 
 Two textures (or a texture and a buffer) can be placed over the **same bytes** of memory if they are never used at the same time—for example, two scratch textures for a blur, or the G-buffer of one pass and the bloom chain of the next. This is **aliasing**, and it saves memory.

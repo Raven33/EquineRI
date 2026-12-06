@@ -27,6 +27,12 @@ no window; you create the window yourself and pass its OS handles as an [`RI::Wi
   it like any texture, submit your work to the graphics queue (`device.graphicsQueue`), and call
   `RI::present(queue, swapchain)`. You do not need to track an image index or copy from a
   separate render target.
+- **Order:** call `acquire` before recording the commands that use the screen texture (they
+  need the texture it returns), submit them after `acquire` and before `present`. `acquire`
+  queues RI's own switch that waits for the image, and `present` queues the one that hands it
+  back, so the queue's order puts your work between the two. Any write to the screen texture
+  may be that work: a rendering section, a clear, a copy into it (`eCopyDst`), or shader writes
+  when `desc.storage` is set. The screen texture cannot be read back: it has no `eCopySrc`.
 - `RI::resizeSwapchain(device, swapchain, width, height)` waits for the GPU to finish pending
   work and recreates the swapchain images at the new size. You decide when to call it—for
   example, after the window changes size or after an out-of-date error is reported.

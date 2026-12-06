@@ -21,7 +21,10 @@ Object names and command markers are **always on**, in every build, including re
   both at creation and after `resizeSwapchain`.
 - `RI::setName(device, object, name)` renames an existing object on the
   [device thread](../concepts/threads.md). It accepts `Memory`, `Buffer`, `Texture`,
-  `TextureView`, `DescriptorHeap`, `QueryPool`, `Pipeline`, and `CommandList`.
+  `TextureView`, `DescriptorHeap`, `QueryPool`, `Pipeline`, and `CommandList`. Samplers have no
+  RI object ([`writeSamplers`](writeSamplers.md)), so they cannot be named. Validation messages
+  print the names of the objects they mention, not the marker regions open at the time; a GPU
+  debugger capture shows the regions.
 - `RI::cmdBeginMarker(cmd, name)` and `RI::cmdEndMarker(cmd)` open and close a named region of
   commands in a capture. Regions can nest, and every region opened in a command list must be
   closed in that same command list before `cmdEnd`.

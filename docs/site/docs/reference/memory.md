@@ -20,7 +20,9 @@ Step by step, `allocateMemory`:
    only in a subset of a kind's memory types (for example, RADV allows
    [indirect scratch](indirect.md) only in its 32-bit-addressable GPU memory types,
    [P98](../design-notes/decisions.md#p98)). On D3D12, `forResource` has
-   no effect because resource heap tier 2 heaps hold any resource;
+   no effect because resource heap tier 2 heaps hold any resource. Passing it is always safe:
+   do so whenever the block is for one known resource, texture or buffer. A block shared by
+   many resources takes the kind's default type, which suits ordinary buffers and textures;
 2. allocates the block: `size` bytes on Vulkan (with `VK_MEMORY_ALLOCATE_DEVICE_ADDRESS_BIT` so
    buffers placed inside can have GPU addresses), or on D3D12 a heap whose size is
    `std::max<uint64>(size, 1)` rounded up to 4 MiB for `eGPU` (for MSAA texture placement) or

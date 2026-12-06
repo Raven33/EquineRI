@@ -11,7 +11,7 @@ Not every GPU supports every texture format for every use. `RI::formatSupported(
 Call `RI::formatSupported` before relying on a format, usage, or sample count that varies between GPUs, and choose a fallback when it returns `false`:
 
 - `Format::eD24UnormS8Uint` is not supported on AMD GPUs with Vulkan; fall back to `Format::eD32FloatS8Uint`.
-- Storage use (`TextureUsage::eStorage`) of 8-bit and packed formats, as well as MSAA sample counts above 4, vary between GPUs.
+- Storage use (`TextureUsage::eStorage`) of 8-bit and packed formats, as well as MSAA sample counts above 4, vary between GPUs. 4 samples is Vulkan's guaranteed count for color and depth attachments; on D3D12 check 32-bit-per-channel formats (`eRGBA32Float`) before relying on 4.
 
 Formats that every GPU at RI's hardware floor supports for a given use (such as `Format::eRGBA8Unorm` render targets or `Format::eD32Float` depth textures) do not need to be queried.
 

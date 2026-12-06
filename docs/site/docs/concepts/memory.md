@@ -71,6 +71,13 @@ Memory of every kind except `eGPU` is **mapped once, when it is allocated**, and
 until it is freed ([P33](../design-notes/decisions.md#p33)). `memory.mapped` is the CPU address
 of the block, and `buffer.mapped` is the address of a buffer placed in it (`memory.mapped +
 offset`). There is no map or unmap call, and no flush or invalidate: RI chooses coherent memory.
+What the CPU writes before `submit` is visible to that submission's commands. Do not write a part
+the GPU may still be reading for an earlier submission: keep one copy per frame in flight and
+write the copy whose last submission has finished.
+
+`eUpload` memory is **read-only to the GPU** (D3D12's upload heap): a buffer there may be a copy
+source or be read by shaders, but not a copy destination or a `ReadWriteView`. Results the CPU
+reads go into `eReadback` memory.
 
 ```cpp
 --8<-- "snippets/ri/compute.cpp:write-mapped"
@@ -87,9 +94,11 @@ Two rules:
 ## GPU addresses
 
 Every buffer always has a 64-bit **GPU address** in `buffer.gpuAddress`
-([P61](../design-notes/decisions.md#p61)). Shaders can read through it with buffer pointers,
-and GPU-built tables (acceleration-structure instances, work-graph inputs, your own
-virtual-memory tables) store it. On Vulkan this means every memory block is allocated with
+([P61](../design-notes/decisions.md#p61)). GPU-built tables (acceleration-structure
+instances, work-graph inputs, your own virtual-memory tables) store it. HLSL can read through
+an address only on Vulkan (`vk::RawBufferLoad`; DXIL has no pointer loads), so a portable
+shader reads a `ByteAddressBuffer` view and uses `address - buffer.gpuAddress` as a byte
+offset. On Vulkan this means every memory block is allocated with
 `VK_MEMORY_ALLOCATE_DEVICE_ADDRESS_BIT` and every buffer has
 `VK_BUFFER_USAGE_SHADER_DEVICE_ADDRESS_BIT`; on D3D12 every buffer has an address anyway.
 
