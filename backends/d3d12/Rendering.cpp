@@ -74,6 +74,26 @@ void leave(ID3D12GraphicsCommandList7 *l, const TextureView &view, D3D12_BARRIER
 
 D3D12_CPU_DESCRIPTOR_HANDLE handle(uint64 ptr) { return {static_cast<SIZE_T>(ptr)}; }
 
+// A copy into a texture resting in COMMON (the swapchain's back buffers) gets
+// explicit switches: a copy there would otherwise promote the buffer to
+// COPY_DEST implicitly, and a written texture does not decay back to COMMON at
+// the end of the submission, so Present would find it in COPY_DEST. Textures
+// resting in DIRECT_QUEUE_COMMON copy in place.
+bool switchForCopy(const TextureView &dst) { return resting(dst) == D3D12_BARRIER_LAYOUT_COMMON; }
+
+void enterCopyDest(ID3D12GraphicsCommandList7 *l, const TextureView &dst) {
+    if (switchForCopy(dst)) {
+        enter(l, dst, D3D12_BARRIER_LAYOUT_COPY_DEST, D3D12_BARRIER_SYNC_COPY, D3D12_BARRIER_ACCESS_COPY_DEST, false);
+    }
+}
+
+void leaveCopyDest(ID3D12GraphicsCommandList7 *l, const TextureView &dst) {
+    if (switchForCopy(dst)) {
+        leave(l, dst, D3D12_BARRIER_LAYOUT_COPY_DEST, D3D12_BARRIER_SYNC_COPY, D3D12_BARRIER_ACCESS_COPY_DEST);
+    }
+}
+
+
 bool depthReadOnlyLayout(const DepthAttachment &depth) {
     return depth.depthReadOnly && (!hasStencil(depth.view.format) || depth.stencilReadOnly);
 }
@@ -812,7 +832,7 @@ CopyLayout copyLayout(Device & /*device*/, const TextureView &view, Rect region)
 }
 
 // Textures with copy usage rest in DIRECT_QUEUE_COMMON (L1), which allows
-// copies: no layout switch.
+// copies: no layout switch, except into back buffers (switchForCopy).
 void cmdCopyBufferToTexture(CommandList &cmd, const Buffer &src, uint64 srcOffset, const TextureView &dst,
                             Rect region) {
     EQ_DX_CHECK_THREAD(cmd.internal.device);
@@ -830,6 +850,7 @@ void cmdCopyBufferToTexture(CommandList &cmd, const Buffer &src, uint64 srcOffse
     const CopyLayout layout = copyLayout(device, dst, region);
     checkBufferCopyRange(src, srcOffset, layout, BufferUsage::eCopySrc, "cmdCopyBufferToTexture");
     const uint32 copies = isVolume(dst) ? 1 : layout.layers;
+    enterCopyDest(list(cmd), dst);
     for (uint32 layer = 0; layer < copies; ++layer) {
         const D3D12_TEXTURE_COPY_LOCATION to = textureLocation(dst, layer);
         const D3D12_TEXTURE_COPY_LOCATION from =
@@ -838,6 +859,7 @@ void cmdCopyBufferToTexture(CommandList &cmd, const Buffer &src, uint64 srcOffse
         list(cmd)->CopyTextureRegion(&to, static_cast<UINT>(region.x), static_cast<UINT>(region.y),
                                      sliceBox(dst, layer, 1, region).front, &from, nullptr);
     }
+    leaveCopyDest(list(cmd), dst);
 }
 
 void cmdCopyTextureToBuffer(CommandList &cmd, const TextureView &src, const Buffer &dst, uint64 dstOffset,
@@ -884,6 +906,7 @@ void cmdCopyTexture(CommandList &cmd, const TextureView &src, const TextureView 
     region = resolved(region, src);
     checkRegion({dstOffset.x, dstOffset.y, region.width, region.height}, dst, "destination", "cmdCopyTexture");
     // One slice or layer at a time, so 3D and 2D-array views copy into each other.
+    enterCopyDest(list(cmd), dst);
     for (uint32 layer = 0; layer < src.internal.layerCount; ++layer) {
         const D3D12_TEXTURE_COPY_LOCATION to = textureLocation(dst, layer);
         const D3D12_TEXTURE_COPY_LOCATION from = textureLocation(src, layer);
@@ -892,6 +915,7 @@ void cmdCopyTexture(CommandList &cmd, const TextureView &src, const TextureView 
                                      sliceBox(dst, layer, 1, region).front, &from,
                                      needsBox(src, region) ? &box : nullptr);
     }
+    leaveCopyDest(list(cmd), dst);
 }
 
 } // namespace RI::D3D12
