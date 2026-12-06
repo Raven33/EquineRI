@@ -61,6 +61,90 @@ std::vector<Validation::StageValue> stageValues(SpvReflectInterfaceVariable *con
     }
     return values;
 }
+
+// Root data layout (P54): RI compiles SPIR-V with -fvk-use-dx-layout, but DXC
+// packs push constants tightly anyway, while D3D12's root constants follow the
+// constant-buffer rules (no vector across a 16-byte row; arrays, matrices and
+// structs start a row, array elements and matrix vectors one row each). One C++
+// struct fits both only where the two agree, so a member placed differently is
+// reported here, on the backend that can see the offsets. Members wider or
+// narrower than 32 bits are not modelled and stop the check.
+struct DxLayout {
+    std::string problem;
+    bool unknown = false;
+};
+
+uint32 alignRow(uint32 offset) {
+    return (offset + 15) / 16 * 16;
+}
+
+uint32 dxStructSize(const SpvReflectBlockVariable *members, uint32 count, std::string_view path, DxLayout &out);
+
+// The D3D12 size of one element of `m` (arrays stripped), checking its own
+// members and matrix stride on the way.
+uint32 dxElementSize(const SpvReflectBlockVariable &m, std::string_view path, DxLayout &out) {
+    const SpvReflectTypeFlags flags = m.type_description != nullptr ? m.type_description->type_flags : 0;
+    if ((flags & SPV_REFLECT_TYPE_FLAG_STRUCT) != 0) {
+        return dxStructSize(m.members, m.member_count, path, out);
+    }
+    if (m.numeric.scalar.width != 32) {
+        out.unknown = true;
+        return 0;
+    }
+    if ((flags & SPV_REFLECT_TYPE_FLAG_MATRIX) != 0) {
+        const bool rowMajor = (m.decoration_flags & SPV_REFLECT_DECORATION_ROW_MAJOR) != 0;
+        const uint32 vectors = rowMajor ? m.numeric.matrix.row_count : m.numeric.matrix.column_count;
+        const uint32 components = rowMajor ? m.numeric.matrix.column_count : m.numeric.matrix.row_count;
+        if (vectors > 1 && m.numeric.matrix.stride != 16 && out.problem.empty()) {
+            out.problem = std::format("root data matrix '{}' has {}-byte rows on Vulkan but 16 on D3D12: use a "
+                                      "float4x4 or a matrix of 4-component vectors",
+                                      path, m.numeric.matrix.stride);
+        }
+        return 16 * (vectors - 1) + 4 * components;
+    }
+    const uint32 components = (flags & SPV_REFLECT_TYPE_FLAG_VECTOR) != 0 ? m.numeric.vector.component_count : 1;
+    return 4 * components;
+}
+
+uint32 dxStructSize(const SpvReflectBlockVariable *members, uint32 count, std::string_view path, DxLayout &out) {
+    uint32 offset = 0;
+    for (uint32 i = 0; i < count && out.problem.empty() && !out.unknown; ++i) {
+        const SpvReflectBlockVariable &m = members[i];
+        const std::string name = path.empty() ? std::string(m.name != nullptr ? m.name : "?")
+                                              : std::format("{}.{}", path, m.name != nullptr ? m.name : "?");
+        const SpvReflectTypeFlags flags = m.type_description != nullptr ? m.type_description->type_flags : 0;
+        const bool array = (flags & SPV_REFLECT_TYPE_FLAG_ARRAY) != 0 && m.array.dims_count > 0;
+        uint32 elements = 1;
+        for (uint32 d = 0; array && d < m.array.dims_count; ++d) {
+            elements *= m.array.dims[d];
+        }
+        const uint32 element = dxElementSize(m, name, out);
+        if (out.unknown || !out.problem.empty()) {
+            break;
+        }
+        const bool startsRow = array || (flags & (SPV_REFLECT_TYPE_FLAG_STRUCT | SPV_REFLECT_TYPE_FLAG_MATRIX)) != 0;
+        const uint32 size = array ? 16 * (elements - 1) + element : element;
+        if (startsRow || offset % 16 + size > 16) {
+            offset = alignRow(offset);
+        }
+        if (m.offset != offset) {
+            out.problem = std::format(
+                "root data member '{}' is at byte {} on Vulkan but {} on D3D12 (Vulkan packs push constants "
+                "tightly; D3D12 lets no vector cross a 16-byte row and starts arrays, matrices and structs on "
+                "one): add padding members in the HLSL struct and its C++ mirror so both agree",
+                name, m.offset, offset);
+            break;
+        }
+        if (array && elements > 1 && m.array.stride != alignRow(element)) {
+            out.problem = std::format("root data array '{}' has {}-byte elements on Vulkan but {} on D3D12: use "
+                                      "elements of 16 bytes (float4, uint4)",
+                                      name, m.array.stride, alignRow(element));
+            break;
+        }
+        offset += size;
+    }
+    return offset;
+}
 #endif
 
 // Reads what RI needs from SPIR-V (SPIRV-Reflect, P67) and rejects bindings RI
@@ -90,6 +174,13 @@ ShaderInfo reflect(Bytecode bytecode, SpvReflectShaderStageFlagBits stage, const
         const SpvReflectBlockVariable &block = module.push_constant_blocks[0];
         info.rootDataSize = block.offset + block.size;
         info.hasRootData = true;
+#if EQUINE_VALIDATION
+        DxLayout layout;
+        dxStructSize(block.members, block.member_count, "", layout);
+        if (!layout.problem.empty()) {
+            problem = layout.problem + " (P54)";
+        }
+#endif
     }
 #if EQUINE_VALIDATION
     if (problem.empty()) {

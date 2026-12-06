@@ -258,6 +258,7 @@ if (TARGET EquineVulkanBackend)
         ${EQUINE_GPU_SHARED_SOURCES}
     )
     equine_add_gpu_test_shaders(EquineRIVulkanTests)
+    equine_add_shaders(EquineRIVulkanTests PROFILE cs_6_6 SOURCES "${CMAKE_CURRENT_SOURCE_DIR}/shaders/root_arrays.hlsl")
     equine_add_shaders(EquineRIVulkanTests PROFILE cs_6_6 SOURCES "${CMAKE_CURRENT_SOURCE_DIR}/shaders/printf.hlsl")
     target_include_directories(EquineRIVulkanTests PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}")
     target_link_libraries(EquineRIVulkanTests PRIVATE EquineVulkanBackend glfw EquineHelpersVulkan)
@@ -285,11 +286,13 @@ if (TARGET EquineVulkanBackend)
         list(APPEND EQUINE_VK_TEST_NAMES vk.loader_errors_do_not_abort)
     endif()
     if (EQUINE_VALIDATION)
-        list(APPEND EQUINE_VK_TEST_NAMES vk.shader_printf)
+        list(APPEND EQUINE_VK_TEST_NAMES vk.shader_printf vk.root_data_layout_differs_reports)
     endif()
     equine_add_gpu_tests(EquineRIVulkanTests vk ${EQUINE_VK_TEST_NAMES})
     if (EQUINE_VALIDATION)
         set_tests_properties(vk.shader_printf PROPERTIES PASS_REGULAR_EXPRESSION "EquineRI printf 42 0")
+        set_tests_properties(vk.root_data_layout_differs_reports PROPERTIES PASS_REGULAR_EXPRESSION
+            "\\[EquineRI\\] programmer error: createComputePipeline: .*root data member 'w' is at byte 4 on Vulkan but 16 on D3D12")
     endif()
     set_tests_properties(vk.work_graph_unsupported_reports PROPERTIES
         PASS_REGULAR_EXPRESSION "\\[EquineRI\\] unsupported: createWorkGraph: work graphs are D3D12 only"

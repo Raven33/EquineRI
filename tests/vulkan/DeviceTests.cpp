@@ -408,6 +408,16 @@ EQ_TEST(vk, import_objects) {
     RI::destroyDevice(device);
 }
 
+// Root data whose push-constant layout differs from D3D12's (P54): the array
+// after a uint is packed at byte 4 on Vulkan and 16 on D3D12, so pipeline
+// creation reports it in validation builds.
+EQ_TEST(vk, root_data_layout_differs_reports) {
+    std::signal(SIGABRT, [](int) { std::_Exit(0); });
+    RI::Device device = RI::createDevice({.gpu = gputest::pickGpu()});
+    const std::vector<std::byte> shader = gputest::loadShader("root_arrays");
+    RI::createComputePipeline(device, {.shader = shader});
+}
+
 // Work graphs are D3D12 only (P50): a readable unsupported error on Vulkan.
 EQ_TEST(vk, work_graph_unsupported_reports) {
     std::signal(SIGABRT, [](int) { std::_Exit(0); });

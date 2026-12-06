@@ -23,7 +23,7 @@ Shaders for RI must be compiled with these DXC options
 | `-HV 2021` | both | compile as HLSL 2021 |
 | `-I <repository>/shaders` | both | finds `equine/root.hlsli` ([root data](root-data.md)) |
 | `-spirv -fspv-target-env=vulkan1.3` | SPIR-V | emit Vulkan 1.3 SPIR-V |
-| `-fvk-use-dx-layout` | SPIR-V | use D3D12's buffer layout so one C++ struct fits both backends ([P54](../design-notes/decisions.md#p54)) |
+| `-fvk-use-dx-layout` | SPIR-V | use D3D12's constant-buffer layout, so one C++ struct fits both backends; root data is the exception ([Root data](root-data.md#one-c-struct-for-both-backends), [P54](../design-notes/decisions.md#p54)) |
 | `-fvk-bind-sampler-heap 0 1` | SPIR-V | place `SamplerDescriptorHeap` in set 1, binding 0, where RI's [heap](descriptors.md) binds it ([P94](../design-notes/decisions.md#p94)) |
 | `-fvk-support-nonzero-base-vertex` | SPIR-V | make `SV_VertexID` leave out the first vertex and vertex offset, as on D3D12 ([P117](../design-notes/decisions.md#p117)) |
 | `-fvk-support-nonzero-base-instance` | SPIR-V | make `SV_InstanceID` leave out the first instance, as on D3D12 ([P117](../design-notes/decisions.md#p117)) |

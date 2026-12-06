@@ -32,6 +32,12 @@ root data in the pipeline description: **the shader is the source of truth** for
 layout of root data ([P44](../design-notes/decisions.md#p44),
 [P54](../design-notes/decisions.md#p54)). A shader may declare at most one root data block.
 
+A pipeline has **one** root data block, visible to every stage (Vulkan: one push-constant
+range with `VK_SHADER_STAGE_ALL`; D3D12: root constants with `D3D12_SHADER_VISIBILITY_ALL`).
+In a graphics or mesh pipeline, a stage may declare it or not: a vertex shader alone may read
+it while the pixel shader declares none. The stages that declare it must declare the same
+size, or pipeline creation reports a programmer error.
+
 ## Setting it from C++
 
 Write a C++ struct with the same members in the same order:
@@ -55,22 +61,40 @@ the command list immediately, so you can modify or destroy the struct right afte
 
 ## One C++ struct for both backends
 
-SPIR-V and DXIL lay out constant buffers differently by default. RI's compile rule passes
-`-fvk-use-dx-layout` to DXC when compiling to SPIR-V, so **both use D3D12's layout** and one
-C++ struct matches both ([P54](../design-notes/decisions.md#p54),
-[P93](../design-notes/decisions.md#p93)). With that layout, a struct of 32-bit scalars, as
-above, maps one to one. Be careful with vectors: a `float3` followed by a `float` packs into
-16 bytes, but a `float3` does not start in the middle of a 16-byte row.
+RI's compile rule passes `-fvk-use-dx-layout` to DXC when compiling to SPIR-V, so constant
+buffers (`ConstantBuffer<T>` read from the heap) use D3D12's layout on both backends
+([P54](../design-notes/decisions.md#p54), [P93](../design-notes/decisions.md#p93)).
+**Root data is the exception:** on Vulkan it is a push-constant block, and DXC does not apply
+D3D12's layout to push constants. It packs them tightly instead:
 
-Under D3D12 constant-buffer packing rules, **a vector never crosses a 16-byte boundary.**
-For example, a `float2` that would start at byte offset 12 is pushed to offset 16, so
-`uint, uint, uint, float2` takes 24 bytes in HLSL but 20 bytes in C++ (if written as five
-32-bit fields). Because the C++ compiler does not insert that padding automatically, either
-add an explicit padding member in C++ or stick to 32-bit scalars (`uint`, `float`, `int`),
-which match one to one. The [size check](#rules-and-errors) in validation builds catches a
-total-size mismatch, but it cannot detect fields that are misaligned inside a struct of the
-same total size, so adding `static_assert(sizeof(MyRoot) == ...)` next to the C++ struct
-helps.
+| `struct Root { uint a, b, c; float2 d; float3 e; float f; float v[4]; }` | Vulkan (push constants) | D3D12 (root constants) |
+|---|---|---|
+| `float2 d` | offset 12 | offset 16 (a vector never crosses a 16-byte row) |
+| `float3 e` | offset 20 | offset 32 |
+| `float f` | offset 32 | offset 44 |
+| `float v[4]` | 4-byte elements | each element on a 16-byte row |
+
+So one C++ struct matches both backends only when the two layouts agree, which they do when:
+
+- every member is a 32-bit scalar (`uint`, `int`, `float`), or a vector that starts on a
+  16-byte row or fits in the rest of its row (a `float4` at offset 16, a `float2` at offset
+  8 or 24, a `float3` at offset 0 or 16), and
+- there are no arrays, except arrays of `float4` or `uint4` (16-byte elements in both).
+
+When a vector would cross a row, add the padding **in the HLSL struct and in C++ alike**
+(`uint a, b, c, pad; float2 d;`); padding only the C++ side makes the sizes differ on Vulkan.
+The [size check](#rules-and-errors) catches a total-size mismatch on the backend you run, but
+not members that moved inside a struct of the same size, so a `static_assert(sizeof(MyRoot)
+== ...)` next to the C++ struct helps. Constant buffers have no such restriction: they use
+D3D12's layout on both backends, arrays included (each element on a 16-byte row).
+
+The size ends at the last member: it is **not** rounded up to 16 bytes. `{ float4 a; float b;
+uint c; }` is 24 bytes on both backends, the same as its C++ mirror.
+
+A shader that reads only some members keeps the whole block: the compiler removes members of
+an ordinary struct, but not of a constant buffer, so `pipeline.rootDataSize` stays the full
+struct's size and pipelines whose shaders read different members of the same struct take the
+same C++ value.
 
 If the shader never reads the root data block, the compiler removes it and RI treats the
 shader as having **no** root data (`rootDataSize` is 0). Setting root data for such a
@@ -83,6 +107,10 @@ read their root data.
   pass must equal the size the shader declares (`pipeline.rootDataSize`). Otherwise:
   `programmer error: root data is 8 bytes, but the pipeline's shader declares 20 bytes`.
   Setting root data for a pipeline whose shader declares none is also an error.
+- **Layout check** (validation builds, Vulkan): a root data block whose member offsets or
+  array strides differ from D3D12's packing fails pipeline creation with a **programmer
+  error** naming the member, for example `root data member 'w' is at byte 4 on Vulkan but 16
+  on D3D12`. D3D12 cannot see the difference, so run a validation build on Vulkan once.
 - **Size limit** ([P44](../design-notes/decisions.md#p44)): a shader may declare up to
   `device.limits.maxRootDataSize` bytes: 256 on D3D12 (64 root constants), and the GPU's
   push-constant limit on Vulkan (at least 128), capped at `kMaxRootDataSize` (256) on
