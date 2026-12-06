@@ -1577,6 +1577,23 @@ EQ_TEST(texture, front_face_winding) {
     EQ_CHECK(lit(cw) == 0);
 }
 
+// Wireframe keeps culling (P102): the triangle's edges are drawn when it faces
+// the camera and nothing when its back faces it, as Vulkan's polygon mode line
+// and D3D12's wireframe fill do.
+EQ_TEST(texture, wireframe_culls_back_faces) {
+    Fixture f;
+    std::vector<std::byte> vs = loadShader("triangle_vs"), ps = loadShader("solid_ps");
+    const RI::GraphicsPipelineDesc front{.vertex = vs, .pixel = ps, .fill = RI::FillMode::eWireframe,
+                                         .cull = RI::CullMode::eBack, .frontCounterClockwise = true};
+    RI::GraphicsPipelineDesc back = front;
+    back.frontCounterClockwise = false;
+    const std::vector<float> drawn = drawAndRead(f, front, 3, 0.5f);
+    const std::vector<float> culled = drawAndRead(f, back, 3, 0.5f);
+    EQ_CHECK(lit(drawn) > kSize);
+    EQ_CHECK(texel(drawn, kSize / 2, kSize / 2, 0) < 0.5f);
+    EQ_CHECK(lit(culled) == 0);
+}
+
 // Depth bias (P102): a second draw at the same depth fails eLess, unless
 // biased towards the viewer.
 EQ_TEST(texture, depth_bias) {
@@ -1619,15 +1636,18 @@ EQ_TEST(texture, depth_bias) {
     RI::destroyTexture(f.device, target);
 }
 
-// Depth clamp (P102): a triangle beyond the far plane is clipped, unless
-// depth is clamped.
+// Depth clamp (P102): a triangle beyond the far plane, or in front of the near
+// plane (a shadow caster before a cascade's range), is clipped, unless depth
+// is clamped.
 EQ_TEST(texture, depth_clamp) {
     Fixture f;
     std::vector<std::byte> vs = loadShader("fullscreen_vs"), ps = loadShader("solid_ps");
-    const std::vector<float> clipped = drawAndRead(f, {.vertex = vs, .pixel = ps}, 3, 1.5f);
-    const std::vector<float> clamped = drawAndRead(f, {.vertex = vs, .pixel = ps, .depthClamp = true}, 3, 1.5f);
-    EQ_CHECK(all(clipped, 0, 0.0f));
-    EQ_CHECK(all(clamped, 0, 1.0f));
+    for (const float depth : {1.5f, -0.5f}) {
+        const std::vector<float> clipped = drawAndRead(f, {.vertex = vs, .pixel = ps}, 3, depth);
+        const std::vector<float> clamped = drawAndRead(f, {.vertex = vs, .pixel = ps, .depthClamp = true}, 3, depth);
+        EQ_CHECK(all(clipped, 0, 0.0f));
+        EQ_CHECK(all(clamped, 0, 1.0f));
+    }
 }
 
 // A geometry shader (P102) turns one point into the full-screen triangle; the
@@ -1787,6 +1807,102 @@ EQ_TEST(texture, cube_layered_render) {
     RI::destroyPipeline(f.device, pipeline);
     RI::destroyDescriptorHeap(f.device, heap);
     RI::destroyTexture(f.device, cube);
+}
+
+// Uploading a cube one mip at a time (P102): each mip goes through a one-mip
+// view covering the six faces, from a buffer laid out by copyLayout. Mip 0 is
+// read back as a cube along each axis, mip 1 face by face.
+EQ_TEST(texture, cube_upload_per_mip) {
+    Fixture f;
+    constexpr uint32 kSide = 16;
+    RI::Texture cube = placeTexture(f.device, f.gpu,
+                                    {.shape = RI::TextureShape::eCube, .width = kSide, .height = kSide, .layers = 6,
+                                     .mips = 2, .format = RI::Format::eRGBA8Unorm,
+                                     .usage = RI::TextureUsage::eCopyDst | RI::TextureUsage::eSampled});
+    Arena upload{.memory = RI::allocateMemory(f.device, RI::MemoryKind::eUpload, 1 << 20)};
+    std::vector<RI::Buffer> buffers;
+    for (uint32 mip = 0; mip < 2; ++mip) {
+        RI::TextureView view = RI::createView(f.device, cube, {.baseMip = mip, .mipCount = 1});
+        const RI::CopyLayout layout = RI::copyLayout(f.device, view);
+        EQ_CHECK(layout.layers == 6 && layout.width == kSide >> mip);
+        RI::Buffer texels = placeBuffer(f.device, upload, {.size = layout.size, .usage = RI::BufferUsage::eCopySrc});
+        auto *bytes = static_cast<uint8 *>(texels.mapped);
+        for (uint32 face = 0; face < 6; ++face) {
+            // The color write_faces gives face f, as 8-bit values.
+            const auto r = static_cast<uint8>(std::lround(255.0f * (face / 8.0f + 1.0f / 16.0f)));
+            const auto g = static_cast<uint8>(std::lround(255.0f * (1.0f - face / 8.0f)));
+            for (uint32 y = 0; y < layout.height; ++y) {
+                uint8 *row = bytes + face * layout.layerPitch + y * layout.rowPitch;
+                for (uint32 x = 0; x < layout.width; ++x) {
+                    row[x * 4 + 0] = r;
+                    row[x * 4 + 1] = g;
+                    row[x * 4 + 2] = 0;
+                    row[x * 4 + 3] = 255;
+                }
+            }
+        }
+        RI::cmdCopyBufferToTexture(f.cmd, texels, 0, view);
+        buffers.push_back(texels);
+        RI::destroyView(f.device, view);
+    }
+    RI::cmdBarrier(f.cmd, RI::Stage::eCopy, RI::Stage::eCompute);
+    RI::DescriptorHeap heap = RI::createDescriptorHeap(f.device, {.resourceCount = 4, .samplerCount = 1});
+    RI::cmdSetHeap(f.cmd, heap);
+    checkCubeFaces(f, heap, cube);
+    for (uint32 face = 0; face < 6; ++face) {
+        RI::TextureView one = RI::createView(f.device, cube, {.baseMip = 1, .mipCount = 1, .baseLayer = face,
+                                                              .layerCount = 1});
+        const std::vector<float> texels = f.readBack(one);
+        EQ_CHECK(near(texel(texels, 0, 0, 0), face / 8.0f + 1.0f / 16.0f));
+        EQ_CHECK(near(texel(texels, kSide / 2 - 1, kSide / 2 - 1, 1), 1.0f - face / 8.0f));
+        RI::resetCommandList(f.cmd);
+        RI::cmdBegin(f.cmd);
+        RI::cmdSetHeap(f.cmd, f.heap);
+        RI::destroyView(f.device, one);
+    }
+    for (RI::Buffer &b : buffers) {
+        RI::destroyBuffer(f.device, b);
+    }
+    RI::freeMemory(f.device, upload.memory);
+    RI::destroyDescriptorHeap(f.device, heap);
+    RI::destroyTexture(f.device, cube);
+}
+
+// One layered depth pass with an instanced geometry shader (P102), as a shadow
+// pass for three lights: run i of layered_depth_gs writes layer i of a 3-layer
+// depth texture at depth (i + 1) / 4, in a section over all three layers.
+EQ_TEST(texture, layered_depth_instanced_gs) {
+    Fixture f;
+    if (!f.device.limits.geometryShaders) {
+        return;
+    }
+    RI::Texture depth = placeTexture(f.device, f.gpu,
+                                     {.width = kSize, .height = kSize, .layers = 3, .format = RI::Format::eD32Float,
+                                      .usage = RI::TextureUsage::eDepthStencil | RI::TextureUsage::eSampled});
+    std::vector<std::byte> vs = loadShader("point_vs"), gs = loadShader("layered_depth_gs");
+    RI::Pipeline pipeline =
+        RI::createGraphicsPipeline(f.device, {.vertex = vs,
+                                              .geometry = gs,
+                                              .depthFormat = RI::Format::eD32Float,
+                                              .topology = RI::Topology::ePointList,
+                                              .depth = {.test = true, .write = true, .compare = RI::CompareOp::eAlways}});
+    RI::cmdBeginRendering(f.cmd, {.depth = RI::DepthAttachment{.view = depth.view, .load = RI::LoadOp::eClear,
+                                                                .clear = {.depth = 1.0f}}});
+    RI::cmdSetPipeline(f.cmd, pipeline);
+    RI::Helpers::cmdSetRootData(f.cmd, DrawRoot{.color = {0.0f, 0.0f, 0.0f, 1.0f}, .depth = 0.5f});
+    RI::cmdDraw(f.cmd, 1);
+    RI::cmdEndRendering(f.cmd);
+    for (uint32 layer = 0; layer < 3; ++layer) {
+        RI::TextureView one = RI::createView(f.device, depth, {.baseLayer = layer, .layerCount = 1});
+        const std::vector<float> texels = f.readBack(one);
+        EQ_CHECK(all(texels, 0, (layer + 1) / 4.0f));
+        RI::resetCommandList(f.cmd);
+        RI::cmdBegin(f.cmd);
+        RI::cmdSetHeap(f.cmd, f.heap);
+        RI::destroyView(f.device, one);
+    }
+    RI::destroyPipeline(f.device, pipeline);
+    RI::destroyTexture(f.device, depth);
 }
 
 // A 3D texture (P102): uploaded slice by slice, read back in a shader as a
