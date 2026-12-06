@@ -79,8 +79,17 @@ function(equine_add_shaders target)
     foreach(source IN LISTS ARG_SOURCES)
         get_filename_component(source "${source}" ABSOLUTE)
         get_filename_component(name "${source}" NAME_WE)
-        # One rule per shader, shared by every target that uses it.
+        # One rule per shader, shared by every target that uses it. Outputs are
+        # named after the file alone, so two sources with one name would share
+        # them: the second would silently load the first's bytecode.
         set(shader_target "equine_shader_${name}")
+        if (TARGET "${shader_target}")
+            get_property(first_source TARGET "${shader_target}" PROPERTY EQUINE_SHADER_SOURCE)
+            if (NOT first_source STREQUAL source)
+                message(FATAL_ERROR "equine_add_shaders: two shaders named '${name}' (${first_source} and "
+                                    "${source}); compiled shaders are named after the file, so rename one.")
+            endif()
+        endif()
         if (NOT TARGET "${shader_target}" AND ARG_PROFILE MATCHES "^lib_")
             # Libraries (work graphs, P50) are D3D12 only: DXIL, no entry point.
             add_custom_command(
@@ -96,6 +105,7 @@ function(equine_add_shaders target)
                 VERBATIM
             )
             add_custom_target("${shader_target}" DEPENDS "${out_dir}/${name}.dxil")
+            set_property(TARGET "${shader_target}" PROPERTY EQUINE_SHADER_SOURCE "${source}")
         elseif (NOT TARGET "${shader_target}")
             set(common -T ${ARG_PROFILE} -E main -HV 2021 -I "${EQUINE_SHADER_INCLUDE_DIR}" -WX)
             # Samplers in their own set, so heaps of any size share one layout (P94);
@@ -124,6 +134,7 @@ function(equine_add_shaders target)
                 VERBATIM
             )
             add_custom_target("${shader_target}" DEPENDS "${out_dir}/${name}.spv" "${out_dir}/${name}.dxil")
+            set_property(TARGET "${shader_target}" PROPERTY EQUINE_SHADER_SOURCE "${source}")
         endif()
         add_dependencies("${target}" "${shader_target}")
     endforeach()
