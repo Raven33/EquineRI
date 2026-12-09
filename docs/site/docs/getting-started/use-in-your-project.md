@@ -91,6 +91,26 @@ If either step is missing, Windows loads the system D3D12 runtime instead of the
 Agility SDK, which can cause `listGpus` to return no GPUs. Either way, `listGpus` prints
 `[EquineRI] Agility SDK not loaded …` to `stderr`, naming the missing step.
 
+### Another Agility SDK
+
+RI uses Agility SDK 1.619.6 unless your project picks one. Set both variables before
+`add_subdirectory`:
+
+```cmake
+set(EQUINE_AGILITY_SDK_VERSION "1.722.0-preview")
+set(EQUINE_AGILITY_SDK_SHA256 "bf9915dbb39f7c97018d42b36e65469f11c864b805e3bc9a773eba364208cdc3")
+add_subdirectory(external/EquineRI)
+```
+
+A preview gives features the retail SDK lacks, such as work-graph input limits. It changes three
+things:
+
+- RI's declarations move to the inline namespace `RI::abi_preview` instead of `RI::abi_retail`.
+  You keep writing `RI::`, but a library built against the other SDK will not link with yours.
+- The executable exports the preview's version, through the same
+  `EQUINE_D3D12_AGILITY_SDK_EXPORTS()`.
+- Windows must be in Developer Mode, or D3D12 does not load the preview runtime.
+
 ## Next
 
 [Your first compute dispatch](first-compute.md) walks through a complete program.
