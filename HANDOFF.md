@@ -41,11 +41,10 @@ its own repository (`Raven33/EquineEngineV3`, decisions `E1`…); P108 and P109 
 
 - **Linux** (RADV, Radeon 680M, `clang-debug`): 158/158 on the merge of P110–P112
   (2026-12-10), the doc snippets included in the build.
-- **Windows** (`clangcl-debug`, RTX 3080 and the AMD iGPU): the last runs of master's own
-  code are 206/206 at `2880650` and 209/209 at `f347d3f` (P107). The P108 and P109 code was
-  built and run as part of the branch runs below (213/213 at `2e15e22`). **Not yet compiled
-  on Windows:** the D3D12 changes of `e7fb690` and `c1fa0c1`, and `texture.vertex_id_excludes_offsets`
-  (P117) has not run on D3D12, where its rule is expected to hold already.
+- **Windows** (`clangcl-debug` and `clangcl-debug-preview`, RTX 3080 and the AMD iGPU):
+  256/256 on both GPUs and both presets at `5c9ba49` (the P110–P112 merge, 2026-12-10), GPU
+  validation on. This covers master's D3D12 changes since `f347d3f` (`e7fb690`, `c1fa0c1`,
+  `628c16a`) and P117's tests. Logs stayed on the Windows machine.
 - Windows logs that master lacks are on unmerged branches: `win-verify-2880650`,
   `win-verify-f347d3f` (P107) and `win-verify-p110-p112` (the branch runs and the
   `constant_bench` CSV files). Older logs are in `docs/measurements/windows/verify/<commit>/`.
@@ -56,9 +55,11 @@ its own repository (`Raven33/EquineEngineV3`, decisions `E1`…); P108 and P109 
 
 `p110-agility-sdk`, `p111-work-graph-input-limits` and `p112-constant-buffers` (local and
 `origin`, which had diverged) were merged on 2026-12-10 (user: "merge the branches first"),
-through the integration branch `merge-p110-p112`. Linux: 158/158 on the merge. **Not yet run on
-Windows:** the merged D3D12 code (`backends/d3d12/Pipeline.cpp` combines P111's and P112's
-`createWorkGraph` and `cmdSetWorkGraph`). Next, `metal-backend` rebased on them.
+through the integration branch `merge-p110-p112`. Linux: 158/158. Windows (2026-12-10, `5c9ba49`):
+256/256 on the RTX 3080 and the AMD iGPU, with the retail (1.619.6) and preview (1.722.0)
+presets, no warnings in `backends/d3d12` or `src/RI`. The merged work-graph code (P111 limits
+with P112 constant buffers) runs only on the RTX 3080 with the preview; the AMD iGPU has no work
+graphs. Next, `metal-backend` rebased on them.
 
 - **`metal-backend`** (P113–P116): a third backend, `RI::Metal::`. Its state, environment (a
   borrowed Mac mini M4) and next steps are in `docs/MetalBackend-Handoff-2026-11-09.md` on that
@@ -75,10 +76,9 @@ Windows:** the merged D3D12 code (`backends/d3d12/Pipeline.cpp` combines P111's 
 
 ## Open, in order
 
-1. **Windows run of master** at `c1fa0c1` or later: compiles the D3D12 code above and runs
-   `texture.vertex_id_excludes_offsets` and `texture.depth_write_without_test_in_read_only_section_reports`.
-2. **Windows run of the merge** (`merge-p110-p112`): the merged D3D12 code, both GPUs, retail
-   and preview presets. Then `metal-backend` rebased on it (see above).
+1. ~~Windows run of master~~: done by the merge's run (256/256, `5c9ba49`), which includes
+   `e7fb690`, `c1fa0c1` and P117's tests.
+2. **Rebase `metal-backend`** on the merge (see above).
 3. **From the review, still open on master** (`docs/reviews/Review-2026-11-12.md` §4):
    - `d3d12.compute.write_small_data` fails on the AMD iGPU with the Agility SDK preview, in
      both preview runs; it passes with the retail SDK and on NVIDIA. Either `WriteBufferImmediate`
