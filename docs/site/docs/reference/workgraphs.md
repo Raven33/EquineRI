@@ -23,6 +23,11 @@ and AMD-only).
   declared by the nodes in `desc.rootDataSize` (or `0` if none). The returned `WorkGraph`'s
   `backing` field (`WorkGraphMemory`) reports the required backing memory range in bytes
   (`minSize` and `maxSize`).
+- To shrink `graph.backing`, promise how much one dispatch passes: `maxInputRecords` (the
+  records in all) and `maxNodeInputs` (the entry nodes) in the desc, both or neither
+  ([P111](../design-notes/decisions.md#p111)). The backing memory can then be far smaller than
+  without a promise. The limits need an Agility SDK preview
+  ([another Agility SDK](../getting-started/use-in-your-project.md#another-agility-sdk)).
 - `RI::workGraphEntry(graph, node, arrayIndex = 0)` returns an entry node's index for
   `GraphInput::entry`.
 - `RI::bindWorkGraphMemory(device, graph, backing, offset, size)` binds a range of a
@@ -87,7 +92,9 @@ RI::cmdDispatchGraph(cmd, {&input, 1});
 - **D3D12**: `RI::createWorkGraph` builds an `ID3D12StateObject` containing the DXIL library,
   a global root signature constructed by RI (with root constants and directly indexed
   descriptor heaps, matching other RI pipelines), and a work graph including all nodes in the
-  library (`D3D12_WORK_GRAPH_FLAG_INCLUDE_ALL_AVAILABLE_NODES`). `RI::bindWorkGraphMemory`
+  library (`D3D12_WORK_GRAPH_FLAG_INCLUDE_ALL_AVAILABLE_NODES`). When the desc promises input
+  limits, RI passes them to `ID3D12WorkGraphProperties1::SetMaximumInputRecords` before it
+  queries the backing memory. `RI::bindWorkGraphMemory`
   records `SetProgram` with `D3D12_SET_WORK_GRAPH_FLAG_INITIALIZE` on RI's internal command
   list and waits for completion. `RI::cmdSetWorkGraph` sets the compute root signature and
   records `SetProgram` without `INITIALIZE`; `RI::cmdDispatchGraph` and
@@ -108,6 +115,10 @@ RI::cmdDispatchGraph(cmd, {&input, 1});
   validation builds, RI also checks that `offset` is a multiple of 8 bytes and that
   `[offset, offset + size)` fits in the buffer.
 - Calling `RI::cmdSetWorkGraph` before `RI::bindWorkGraphMemory` is a **programmer error**.
+- Setting only one of `maxInputRecords` and `maxNodeInputs` is a **programmer error**; setting
+  either with a retail Agility SDK reports an **unsupported** error. A `RI::cmdDispatchGraph`
+  that passes more than the promise is a **programmer error** in validation builds; GPU input
+  (`RI::cmdDispatchGraphIndirect`) is not checked.
 - Because `RI::cmdSetWorkGraph` replaces the command list's compute pipeline state, call
   [`RI::cmdSetPipeline`](cmdSetPipeline.md) again before recording ordinary compute dispatches.
 - Node-local root arguments and graphs with several programs are not modelled yet; use
@@ -117,3 +128,4 @@ RI::cmdDispatchGraph(cmd, {&input, 1});
 
 - [P50](../design-notes/decisions.md#p50): work graphs, D3D12 only.
 - [P62](../design-notes/decisions.md#p62): input modes, backing-memory initialization, root data.
+- [P111](../design-notes/decisions.md#p111): input limits.
