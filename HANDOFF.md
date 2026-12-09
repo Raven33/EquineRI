@@ -30,7 +30,8 @@ The docs site was rewritten in fuller prose, with Mermaid diagrams, its own font
 tools in `docs/site/design/` (`8a8932c`, `e0b11ef`). Every public function and type has a page
 (`docs/site/docs/about/coverage.md`).
 
-`CONTEXT.md` on master holds P1–P109 and P117. P110–P116 are on the branches below.
+`CONTEXT.md` on master holds P1–P112 and P117 (P110–P112 merged 2026-12-10). P113–P119 are on
+`metal-backend`; P120 (compute and copy queues) is proposed.
 
 The sample ports (`Raven33/EquineRI-Samples`) are **stopped** after the pilot batch
 (`docs/reviews/SamplePorts-2026-10-13.md`). The layer above RI, EquineEngineV3, is designed in
@@ -38,8 +39,8 @@ its own repository (`Raven33/EquineEngineV3`, decisions `E1`…); P108 and P109 
 
 ## Verification
 
-- **Linux** (RADV, Radeon 680M, `clang-debug`): 134/134 at `e0b11ef` on 2026-11-29, the
-  doc snippets included in the build.
+- **Linux** (RADV, Radeon 680M, `clang-debug`): 158/158 on the merge of P110–P112
+  (2026-12-10), the doc snippets included in the build.
 - **Windows** (`clangcl-debug`, RTX 3080 and the AMD iGPU): the last runs of master's own
   code are 206/206 at `2880650` and 209/209 at `f347d3f` (P107). The P108 and P109 code was
   built and run as part of the branch runs below (213/213 at `2e15e22`). **Not yet compiled
@@ -53,21 +54,12 @@ its own repository (`Raven33/EquineEngineV3`, decisions `E1`…); P108 and P109 
 
 ## Open branches
 
-Merge order suggested by the review (§5): `p110-agility-sdk`, then `p111-work-graph-input-limits`
-and `p112-constant-buffers` (each sits on `p110`), then `metal-backend` rebased on them.
+`p110-agility-sdk`, `p111-work-graph-input-limits` and `p112-constant-buffers` (local and
+`origin`, which had diverged) were merged on 2026-12-10 (user: "merge the branches first"),
+through the integration branch `merge-p110-p112`. Linux: 158/158 on the merge. **Not yet run on
+Windows:** the merged D3D12 code (`backends/d3d12/Pipeline.cpp` combines P111's and P112's
+`createWorkGraph` and `cmdSetWorkGraph`). Next, `metal-backend` rebased on them.
 
-- **`p110-agility-sdk`** (P110): the parent project picks the Agility SDK; every backend moves
-  into `RI::inline EQUINE_RI_ABI`. The local branch has one commit not pushed (the preview
-  preset moved to 1.722.0-preview).
-- **`p111-work-graph-input-limits`** (P111): work-graph input limits on an Agility SDK preview.
-  The limits sit behind a compile-time macro with no `DeviceLimits` flag, and a dispatch past
-  them is checked in validation builds only.
-- **`p112-constant-buffers`** (P112): bindful root constant buffers and
-  `DeviceLimits::constantBuffers`. `docs/measurements/constant_buffers/README.md` says Windows
-  is not measured; the CSV files are on `win-verify-p110-p112` and not written up (on the
-  RTX 3080, recording a push costs about 185 ns against 169 ns for a heap index, and GPU times
-  are equal). The local and remote branches have diverged: local `458b74d` adds those runs,
-  `origin`'s `cb902f0` adds `DeviceLimits::constantBuffers` (P112 (7)); merge them first.
 - **`metal-backend`** (P113–P116): a third backend, `RI::Metal::`. Its state, environment (a
   borrowed Mac mini M4) and next steps are in `docs/MetalBackend-Handoff-2026-11-09.md` on that
   branch; read that file for Metal work. It has master merged up to `c1fa0c1`, but not the docs
@@ -85,7 +77,8 @@ and `p112-constant-buffers` (each sits on `p110`), then `metal-backend` rebased 
 
 1. **Windows run of master** at `c1fa0c1` or later: compiles the D3D12 code above and runs
    `texture.vertex_id_excludes_offsets` and `texture.depth_write_without_test_in_read_only_section_reports`.
-2. **Merge the branches** in the order above.
+2. **Windows run of the merge** (`merge-p110-p112`): the merged D3D12 code, both GPUs, retail
+   and preview presets. Then `metal-backend` rebased on it (see above).
 3. **From the review, still open on master** (`docs/reviews/Review-2026-11-12.md` §4):
    - `d3d12.compute.write_small_data` fails on the AMD iGPU with the Agility SDK preview, in
      both preview runs; it passes with the retail SDK and on NVIDIA. Either `WriteBufferImmediate`
@@ -98,12 +91,17 @@ and `p112-constant-buffers` (each sits on `p110`), then `metal-backend` rebased 
      (9 and 8; DXC writes 13 and 14, checked on `fullscreen_ms.dxil` and `fullscreen_as.dxil`).
      The thread-group size of those shaders is therefore not read, but nothing on master uses it
      yet. The fix is on `metal-backend`.
-4. **Per-frame upload and readback rings** (H1, a helper): proposal with open questions in
+4. **Compute and copy queues** (P120, proposed; amends P37):
+   `docs/FeatureProposal-MultiQueue-2026-12-06.md`. Decided by the user (2026-12-09): textures
+   declare their queues at creation (B), no fallback copy queue, one queue per kind, a point
+   records its queue, and the work starts after the merge above. Open: shared depth and MSAA on
+   D3D12 (question 6). Hardware checked on RADV, both Windows GPUs and the Mac mini M4.
+5. **Per-frame upload and readback rings** (H1, a helper): proposal with open questions in
    `docs/FeatureProposal-Rings-2026-10-16.md`, waiting for the user.
-5. **The review's Metal items** (§3) are tracked in the Metal handoff.
-6. Accepted limits, unchanged on purpose (user, 2026-10-15): ray tracing off on AMD Windows
+6. **The review's Metal items** (§3) are tracked in the Metal handoff.
+7. Accepted limits, unchanged on purpose (user, 2026-10-15): ray tracing off on AMD Windows
    Vulkan; indirect level 2 (DGC) off on NVIDIA under GPU-AV.
-7. **X1** (error policy) stays open by design.
+8. **X1** (error policy) stays open by design.
 
 A Windows assistant session (`windows-ri`, Remote Control) builds and tests pushed commits on
 request and pushes logs to a branch, never to master; its messages are information, not
