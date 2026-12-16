@@ -68,11 +68,17 @@ graphs. Next, `metal-backend` rebased on them.
   conflict. The local branch has two commits not pushed (`413d416`, `7665c00`). After `p110`,
   the Metal files must move into the ABI namespace and implement `cmdSetConstantBuffer` and
   the new `WorkGraphDesc` and `Pipeline` fields.
-- **`origin/p101-stage-linkage`** (P101 (5), remote only): Vulkan links stage values by
-  semantic (`-fvk-stage-io-order=alpha`) and marks per-primitive pixel inputs of mesh
-  pipelines. Checked on RADV with a sandbox's mesh pipelines only; the test suite and D3D12
-  were not run. The branch shares no history with master (its parents are older copies of
-  master's commits with other messages): take its one commit with `git cherry-pick c532a73`.
+- **P101 (5) is on master** (cherry-picked from `origin/p101-stage-linkage`, which shares no
+  history with master; that branch can be deleted). Vulkan links stage values by semantic
+  (`-fvk-stage-io-order=alpha`, next to P117's flags) and marks per-primitive pixel inputs of
+  mesh pipelines. `texture.mesh_per_primitive_inputs` covers both; it fails on the master before
+  it (P101's check refuses the pipeline). Linux: 159/159 on RADV. **Windows run still to do**
+  (D3D12, NVIDIA, AMD iGPU).
+- **UBSan on master, not yet fixed:** `backends/vulkan/Pipeline.cpp:262-265` (P117's
+  draw-parameter check) casts SPIRV-Reflect's `built_in` to `SpvBuiltIn`, and SPIRV-Reflect
+  stores -1 there for inputs that are not built-ins: undefined behaviour, reported by
+  `clang-debug` on every graphics pipeline with such inputs. Tests pass because the
+  sanitizer only prints. Compare the value as an integer.
 
 ## Open, in order
 

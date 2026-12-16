@@ -125,6 +125,7 @@ set(EQUINE_GPU_SHARED_TEST_NAMES
     texture.stencil_reference_command
     texture.mesh_shaders
     texture.mesh_statistics
+    texture.mesh_per_primitive_inputs
     texture.resolve_color
     texture.resolve_depth
     texture.indirect_level1
@@ -230,13 +231,14 @@ function(equine_add_gpu_test_shaders exe)
                        "${dir}/storage_raster_vs.hlsl" "${dir}/instance_vs.hlsl" "${dir}/constant_buffer_vs.hlsl")
     # SV_StartVertexLocation and SV_StartInstanceLocation need shader model 6.8.
     equine_add_shaders(${exe} PROFILE vs_6_8 SOURCES "${dir}/start_location_vs.hlsl")
-    equine_add_shaders(${exe} PROFILE ps_6_6 SOURCES "${dir}/solid_ps.hlsl" "${dir}/link_ps.hlsl" "${dir}/link_skip_ps.hlsl"
+    equine_add_shaders(${exe} PROFILE ps_6_6 SOURCES "${dir}/solid_ps.hlsl" "${dir}/per_primitive_ps.hlsl" "${dir}/link_ps.hlsl" "${dir}/link_skip_ps.hlsl"
                        "${dir}/color_ps.hlsl" "${dir}/storage_raster_ps.hlsl" "${dir}/constant_buffer_ps.hlsl")
     equine_add_shaders(${exe} PROFILE gs_6_6 SOURCES "${dir}/fullscreen_gs.hlsl" "${dir}/layered_gs.hlsl"
                        "${dir}/layered_depth_gs.hlsl")
     equine_add_shaders(${exe} PROFILE hs_6_6 SOURCES "${dir}/patch_hs.hlsl")
     equine_add_shaders(${exe} PROFILE ds_6_6 SOURCES "${dir}/patch_ds.hlsl")
-    equine_add_shaders(${exe} PROFILE ms_6_6 SOURCES "${dir}/fullscreen_ms.hlsl" "${dir}/fullscreen_payload_ms.hlsl")
+    equine_add_shaders(${exe} PROFILE ms_6_6 SOURCES "${dir}/fullscreen_ms.hlsl" "${dir}/fullscreen_payload_ms.hlsl"
+        "${dir}/per_primitive_ms.hlsl")
     equine_add_shaders(${exe} PROFILE as_6_6 SOURCES "${dir}/fullscreen_as.hlsl")
 endfunction()
 

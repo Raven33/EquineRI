@@ -11,6 +11,7 @@
 #include <RI/RI.hpp>
 #include <RI/Helpers/TypedCommands.hpp>
 
+#include <array>
 #include <cmath>
 #include <cstring>
 #include <cstdio>
@@ -1071,6 +1072,36 @@ EQ_TEST(texture, mesh_shaders) {
     EQ_CHECK(all(texels, 0, 1.0f) && all(texels, 1, 1.0f) && all(texels, 3, 1.0f));
     RI::destroyPipeline(f.device, meshOnly);
     RI::destroyPipeline(f.device, taskMesh);
+    RI::destroyTexture(f.device, target);
+}
+
+// Per-primitive pixel inputs and stage values linked by semantic (P101 (5)):
+// the pixel shader declares a mesh shader's per-primitive and per-vertex
+// values in another order, with no markup. The left half reads red, the right
+// green, both blue from the vertices and alpha from the primitive's tag.
+EQ_TEST(texture, mesh_per_primitive_inputs) {
+    Fixture f;
+    if (!f.device.limits.meshShaders) {
+        return;
+    }
+    RI::Texture target = placeTexture(f.device, f.gpu,
+                                      {.width = kSize, .height = kSize, .format = RI::Format::eRGBA8Unorm,
+                                       .usage = RI::TextureUsage::eRenderTarget | RI::TextureUsage::eSampled});
+    const std::vector<std::byte> ms = loadShader("per_primitive_ms"), ps = loadShader("per_primitive_ps");
+    RI::Pipeline pipeline =
+        RI::createGraphicsPipeline(f.device, {.pixel = ps, .mesh = ms, .colorFormats = {RI::Format::eRGBA8Unorm}});
+    RI::cmdBeginRendering(f.cmd, {.colors = {{.view = target.view, .load = RI::LoadOp::eClear}}});
+    RI::cmdSetPipeline(f.cmd, pipeline);
+    RI::cmdDrawMesh(f.cmd, 1, 1, 1);
+    RI::cmdEndRendering(f.cmd);
+    const std::vector<float> texels = f.readBack(target.view);
+    const auto at = [&](uint32 x, uint32 y) {
+        const size_t i = (size_t(y) * kSize + x) * 4;
+        return std::array<float, 4>{texels[i], texels[i + 1], texels[i + 2], texels[i + 3]};
+    };
+    EQ_CHECK((at(kSize / 4, kSize / 2) == std::array<float, 4>{1.0f, 0.0f, 1.0f, 1.0f}));
+    EQ_CHECK((at(3 * kSize / 4, kSize / 2) == std::array<float, 4>{0.0f, 1.0f, 1.0f, 1.0f}));
+    RI::destroyPipeline(f.device, pipeline);
     RI::destroyTexture(f.device, target);
 }
 
