@@ -15,6 +15,10 @@ bookkeeping for you:
 - **Slot allocator** (`<RI/Helpers/SlotAllocator.hpp>`): hands out descriptor heap slots in
   the range `first` through `first + count - 1`. Any slots outside that range remain yours to
   manage directly.
+  `allocateRange(slots, count)` hands out `count` consecutive slots, for a shader that
+  indexes a table of descriptors from a base slot, and `releaseRange` returns them
+  ([P118](../design-notes/decisions.md#p118)). A released range is reused for a request of
+  the same size or smaller; ranges and single slots never share slots.
 
 Both allocators defer freeing until the GPU is finished: `release` and `releaseSlot` take
 the `TimelinePoint` of the last submission that may use the range or slot, and neither
@@ -60,4 +64,4 @@ slot allocator stores a pointer to the `Queue` passed to `createSlotAllocator`.
   free list per block, and hold released ranges aside until `RI::isReached(queue, point)`
   returns true.
 - **Slots:** Maintain a free list of integer slot indices, and hold released slots aside until
-  `RI::isReached(queue, point)` returns true before handing them out again.
+  `RI::isReached(queue, point)` returns true before handing them out again. Keep consecutive ranges in a list of their own.

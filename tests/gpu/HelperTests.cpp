@@ -70,6 +70,23 @@ EQ_TEST(helpers, allocators) {
     RI::Helpers::releaseSlot(slots, first, point);
     RI::wait(device.graphicsQueue, point);
     EQ_CHECK(RI::Helpers::allocateSlot(slots) == first);
+
+    // Ranges: consecutive slots from those never handed out, a released range
+    // reused only after its point, and split when a smaller range fits in it.
+    RI::Helpers::SlotAllocator table = RI::Helpers::createSlotAllocator(device.graphicsQueue, 10, 8);
+    const uint32 rangeA = RI::Helpers::allocateRange(table, 4);
+    const uint32 single = RI::Helpers::allocateSlot(table);
+    const uint32 rangeB = RI::Helpers::allocateRange(table, 3);
+    EQ_CHECK(rangeA == 10 && single == 14 && rangeB == 15);
+    RI::CommandList rangeCmd = RI::createCommandList(device);
+    RI::cmdBegin(rangeCmd);
+    RI::cmdEnd(rangeCmd);
+    const RI::TimelinePoint rangePoint = RI::submit(device.graphicsQueue, rangeCmd);
+    RI::Helpers::releaseRange(table, rangeA, 4, rangePoint);
+    RI::wait(device.graphicsQueue, rangePoint);
+    EQ_CHECK(RI::Helpers::allocateRange(table, 3) == 10);
+    EQ_CHECK(RI::Helpers::allocateRange(table, 1) == 13);
+    RI::destroyCommandList(device, rangeCmd);
     RI::destroyCommandList(device, cmd);
     RI::destroyDevice(device);
 }
