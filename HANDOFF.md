@@ -74,11 +74,6 @@ graphs. Next, `metal-backend` rebased on them.
   mesh pipelines. `texture.mesh_per_primitive_inputs` covers both; it fails on the master before
   it (P101's check refuses the pipeline). Linux: 159/159 on RADV. **Windows run still to do**
   (D3D12, NVIDIA, AMD iGPU).
-- **UBSan on master, not yet fixed:** `backends/vulkan/Pipeline.cpp:262-265` (P117's
-  draw-parameter check) casts SPIRV-Reflect's `built_in` to `SpvBuiltIn`, and SPIRV-Reflect
-  stores -1 there for inputs that are not built-ins: undefined behaviour, reported by
-  `clang-debug` on every graphics pipeline with such inputs. Tests pass because the
-  sanitizer only prints. Compare the value as an integer.
 
 ## Open, in order
 

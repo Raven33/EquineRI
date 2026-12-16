@@ -261,7 +261,9 @@ ShaderInfo reflect(Bytecode bytecode, SpvReflectShaderStageFlagBits stage, const
         bool instanceIndex = false;
         bool baseInstance = drawParameters;
         for (uint32 i = 0; i < module.input_variable_count; ++i) {
-            const SpvBuiltIn builtIn = static_cast<SpvBuiltIn>(module.input_variables[i]->built_in);
+            // SPIRV-Reflect stores -1 for an input that is not a built-in, which
+            // is no SpvBuiltIn value: compared as an integer, never cast.
+            const int builtIn = module.input_variables[i]->built_in;
             vertexIndex |= builtIn == SpvBuiltInVertexIndex;
             baseVertex |= builtIn == SpvBuiltInBaseVertex;
             instanceIndex |= builtIn == SpvBuiltInInstanceIndex;
