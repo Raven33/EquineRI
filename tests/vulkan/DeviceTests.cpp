@@ -16,6 +16,7 @@
 #include <array>
 #include <csignal>
 #include <cstdlib>
+#include <cstring>
 #include <vector>
 
 EQ_TEST(vk, list_gpus) {
@@ -416,6 +417,21 @@ EQ_TEST(vk, root_data_layout_differs_reports) {
     RI::Device device = RI::createDevice({.gpu = gputest::pickGpu()});
     const std::vector<std::byte> shader = gputest::loadShader("root_arrays");
     RI::createComputePipeline(device, {.shader = shader});
+}
+
+// The same root data from another front end (P54, amended 2026-12-16): with
+// the SPIR-V header's generator changed from DXC's to glslang's, the shader
+// cannot have a D3D12 side, so its layout is not compared and the pipeline is
+// created with Vulkan's (tighter) size.
+EQ_TEST(vk, root_data_layout_of_other_front_ends_unchecked) {
+    RI::Device device = RI::createDevice({.gpu = gputest::pickGpu()});
+    std::vector<std::byte> shader = gputest::loadShader("root_arrays");
+    const uint32 glslang = 8u << 16; // generator word: tool 8 (Khronos glslang), version 0
+    std::memcpy(shader.data() + 8, &glslang, sizeof(glslang));
+    RI::Pipeline pipeline = RI::createComputePipeline(device, {.shader = shader});
+    EQ_CHECK(pipeline.rootDataSize > 0 && pipeline.rootDataSize < 108); // packed tighter than D3D12's 108
+    RI::destroyPipeline(device, pipeline);
+    RI::destroyDevice(device);
 }
 
 // Work graphs are D3D12 only (P50): a readable unsupported error on Vulkan.

@@ -111,6 +111,8 @@ read their root data.
   array strides differ from D3D12's packing fails pipeline creation with a **programmer
   error** naming the member, for example `root data member 'w' is at byte 4 on Vulkan but 16
   on D3D12`. D3D12 cannot see the difference, so run a validation build on Vulkan once.
+  Only SPIR-V that DXC generated is checked: a shader from another front end (GLSL through
+  glslang, for instance) never runs on D3D12, so its push-constant layout is its own.
 - **Size limit** ([P44](../design-notes/decisions.md#p44)): a shader may declare up to
   `device.limits.maxRootDataSize` bytes: 256 on D3D12 (64 root constants), and the GPU's
   push-constant limit on Vulkan (at least 128), capped at `kMaxRootDataSize` (256) on

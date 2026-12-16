@@ -121,7 +121,9 @@ std::vector<Validation::StageValue> stageValues(SpvReflectInterfaceVariable *con
 // structs start a row, array elements and matrix vectors one row each). One C++
 // struct fits both only where the two agree, so a member placed differently is
 // reported here, on the backend that can see the offsets. Members wider or
-// narrower than 32 bits are not modelled and stop the check.
+// narrower than 32 bits are not modelled and stop the check. Only SPIR-V that
+// DXC generated is checked: other front ends (GLSL through glslang, ...) never
+// produce the D3D12 side, so their layout is theirs (P54, amended 2026-12-16).
 struct DxLayout {
     std::string problem;
     bool unknown = false;
@@ -228,10 +230,12 @@ ShaderInfo reflect(Bytecode bytecode, SpvReflectShaderStageFlagBits stage, const
         info.rootDataSize = block.offset + block.size;
         info.hasRootData = true;
 #if EQUINE_VALIDATION
-        DxLayout layout;
-        dxStructSize(block.members, block.member_count, "", layout);
-        if (!layout.problem.empty()) {
-            problem = layout.problem + " (P54)";
+        if (module.generator == SPV_REFLECT_GENERATOR_GOOGLE_SPIREGG) {
+            DxLayout layout;
+            dxStructSize(block.members, block.member_count, "", layout);
+            if (!layout.problem.empty()) {
+                problem = layout.problem + " (P54)";
+            }
         }
 #endif
     }
