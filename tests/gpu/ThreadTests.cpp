@@ -7,11 +7,13 @@
 #include <TestHarness.hpp>
 
 #include <RI/RI.hpp>
+#include <RI/Helpers/ShaderCompiler.hpp>
 #include <RI/Helpers/TypedCommands.hpp>
 
 #include <atomic>
 #include <csignal>
 #include <cstdlib>
+#include <string>
 #include <thread>
 #include <vector>
 
@@ -157,6 +159,67 @@ EQ_TEST(threads, pipelines_on_other_threads) {
     RI::destroyDescriptorHeap(device, heap);
     RI::destroyBuffer(device, buffer);
     RI::freeMemory(device, memory);
+    RI::destroyDevice(device);
+}
+
+// Constant-buffer pipelines on other threads (P106, P112): eight threads start
+// together and each creates pipelines of seven slot masks (slot 0 with one of
+// slots 1 to 7) in its own order, so they fill Vulkan's set-layout cache, one
+// layout per mask, at the same time.
+EQ_TEST(threads, constant_buffer_pipelines_on_other_threads) {
+    RI::Device device = createDeviceWithoutGpuAv();
+    if (!device.limits.constantBuffers) {
+        RI::destroyDevice(device);
+        return;
+    }
+    const char *code = R"(#include <equine/root.hlsli>
+struct Root { uint outputSlot; };
+EQ_ROOT_DATA(Root, root);
+struct Block { float4 value; };
+EQ_CONSTANT_BUFFER(Block, first, 0);
+EQ_CONSTANT_BUFFER(Block, second, SECOND_SLOT);
+[numthreads(64, 1, 1)]
+void main(uint3 id : SV_DispatchThreadID) {
+    RWStructuredBuffer<float> output = ResourceDescriptorHeap[root.outputSlot];
+    output[id.x] = first.value.x + second.value.y;
+})";
+    constexpr int kMasks = 7;
+    std::vector<std::vector<std::byte>> shaders;
+    RI::Helpers::ShaderCompiler compiler = RI::Helpers::createShaderCompiler();
+    for (int slot = 1; slot <= kMasks; ++slot) {
+        const std::string define = "SECOND_SLOT=" + std::to_string(slot);
+        RI::Helpers::CompiledShader shader =
+            RI::Helpers::compileShader(compiler, {.code = code, .profile = "cs_6_6", .defines = {define}});
+        EQ_CHECK(!shader.bytecode.empty());
+        shaders.push_back(std::move(shader.bytecode));
+    }
+    RI::Helpers::destroyShaderCompiler(compiler);
+
+    constexpr int kThreads = 8;
+    std::atomic<int> waiting{kThreads};
+    std::vector<std::vector<RI::Pipeline>> made(kThreads);
+    std::vector<std::thread> threads;
+    for (int t = 0; t < kThreads; ++t) {
+        threads.emplace_back([&, t] {
+            waiting.fetch_sub(1);
+            while (waiting.load() > 0) {
+            }
+            for (int i = 0; i < kMasks; ++i) {
+                const int mask = t % 2 == 0 ? (i + t) % kMasks : (kMasks - 1 - i + t) % kMasks;
+                made[t].push_back(RI::createComputePipeline(device, {.shader = shaders[mask]}));
+            }
+        });
+    }
+    for (std::thread &thread : threads) {
+        thread.join();
+    }
+    for (std::vector<RI::Pipeline> &pipelines : made) {
+        EQ_CHECK(pipelines.size() == kMasks);
+        for (RI::Pipeline &pipeline : pipelines) {
+            EQ_CHECK(pipeline.rootDataSize == 4);
+            RI::destroyPipeline(device, pipeline);
+        }
+    }
     RI::destroyDevice(device);
 }
 

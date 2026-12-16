@@ -27,6 +27,7 @@
 #include <array>
 #include <bit>
 #include <map>
+#include <mutex>
 #include <vector>
 #include <string_view>
 
@@ -56,6 +57,8 @@ struct DeviceState {
     bool pushDescriptors = false;
     bool pushDescriptorsCore = false;
     std::map<uint32, VkDescriptorSetLayout> constantBufferSetLayouts;
+    // Pipeline creation is on the any-thread list (P106) and fills the map above.
+    std::mutex constantBufferSetLayoutsMutex;
     uint32 depthResolveModes = 0; // DeviceLimits copies (P76), for checks while recording
     uint32 stencilResolveModes = 0;
     uint32 graphicsQueueFamily = 0;

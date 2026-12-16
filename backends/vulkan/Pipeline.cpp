@@ -29,6 +29,7 @@
 #include <cstring>
 #include <span>
 #include <format>
+#include <mutex>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -39,6 +40,7 @@ VkPipelineLayout createPipelineLayout(DeviceState &state, uint32 rootDataSize, u
     VkDescriptorSetLayout setLayouts[] = {state.resourceSetLayout, state.samplerSetLayout, VK_NULL_HANDLE};
     uint32 setCount = 2;
     if (constantBuffers != 0) {
+        const std::lock_guard<std::mutex> lock(state.constantBufferSetLayoutsMutex);
         auto found = state.constantBufferSetLayouts.find(constantBuffers);
         if (found == state.constantBufferSetLayouts.end()) {
             std::vector<VkDescriptorSetLayoutBinding> bindings;

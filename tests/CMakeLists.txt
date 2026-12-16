@@ -160,6 +160,7 @@ set(EQUINE_GPU_SHARED_TEST_NAMES
     compute.clear_buffer_range
     compute.names_at_creation
     threads.pipelines_on_other_threads
+    threads.constant_buffer_pipelines_on_other_threads
     texture.unlisted_view_format_reports
     compute.constant_buffers
     compute.constant_buffers_level2
