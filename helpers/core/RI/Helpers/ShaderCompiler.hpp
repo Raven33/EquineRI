@@ -33,7 +33,7 @@ void destroyShaderCompiler(ShaderCompiler &compiler);
 struct ShaderSource {
     std::string_view code;
     std::string_view profile;      // e.g. cs_6_6, vs_6_6, ps_6_6, lib_6_8
-    std::string_view entry = "main";
+    std::string_view entry = "main"; // SPIR-V names any other entry "main", as pipelines look it up
     std::string_view name = "shader.hlsl"; // for messages
     std::vector<std::string> includeDirectories; // RI's <equine/root.hlsli> is always found
     std::vector<std::string> defines;            // NAME or NAME=VALUE

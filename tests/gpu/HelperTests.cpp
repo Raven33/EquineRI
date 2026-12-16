@@ -150,12 +150,25 @@ EQ_ROOT_DATA(Root, root);
 void main(uint3 id : SV_DispatchThreadID) {
     RWStructuredBuffer<float> output = ResourceDescriptorHeap[root.slot];
     output[id.x] = root.value * VALUE_SCALE;
+}
+[numthreads(64, 1, 1)]
+void Tripled(uint3 id : SV_DispatchThreadID) {
+    RWStructuredBuffer<float> output = ResourceDescriptorHeap[root.slot];
+    output[id.x] = root.value * 3.0;
 })";
     const RI::Helpers::CompiledShader shader = RI::Helpers::compileShader(
         compiler, {.code = code, .profile = "cs_6_6", .defines = {"VALUE_SCALE=2.0"}});
     EQ_CHECK(!shader.bytecode.empty());
     RI::Pipeline pipeline = RI::createComputePipeline(device, {.shader = shader.bytecode});
     EQ_CHECK(pipeline.rootDataSize == 8);
+    // Another entry of the same file: Vulkan's pipelines look up "main", which
+    // the helper names it in the SPIR-V.
+    const RI::Helpers::CompiledShader tripled = RI::Helpers::compileShader(
+        compiler, {.code = code, .profile = "cs_6_6", .entry = "Tripled", .defines = {"VALUE_SCALE=2.0"}});
+    EQ_CHECK(!tripled.bytecode.empty());
+    RI::Pipeline tripledPipeline = RI::createComputePipeline(device, {.shader = tripled.bytecode});
+    EQ_CHECK(tripledPipeline.rootDataSize == 8);
+    RI::destroyPipeline(device, tripledPipeline);
     const RI::Helpers::CompiledShader broken =
         RI::Helpers::compileShader(compiler, {.code = "void main( {", .profile = "cs_6_6"});
     EQ_CHECK(broken.bytecode.empty() && !broken.messages.empty());

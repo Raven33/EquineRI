@@ -14,7 +14,8 @@ same rule compiles the shaders for RI's tests at build time.
   done with the compiler.
 - `compileShader(compiler, source)` compiles a `ShaderSource` containing the HLSL `code`,
   target `profile` (such as `cs_6_6`, `vs_6_6`, or `lib_6_8`), `entry` (defaulting to
-  `"main"`, omitted for `lib_` profiles), `name` for diagnostic messages (defaulting to
+  `"main"`, omitted for `lib_` profiles; on Vulkan another entry is renamed `main` in the
+  SPIR-V, the name pipelines look up), `name` for diagnostic messages (defaulting to
   `"shader.hlsl"`), `includeDirectories`, and `defines` (`NAME` or `NAME=VALUE`). RI's
   shader include directory (which provides `<equine/root.hlsli>`) is always added to the
   include search path.
