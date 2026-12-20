@@ -98,6 +98,7 @@ struct DeviceFeatures {
 #ifdef VK_KHR_shader_untyped_pointers
     VkPhysicalDeviceShaderUntypedPointersFeaturesKHR untypedPointers{}; // RWByteAddressBuffer 64-bit atomics (P121)
 #endif
+    VkPhysicalDeviceFragmentShaderBarycentricFeaturesKHR barycentric{}; // SV_Barycentrics (P122)
     VkPhysicalDeviceFaultFeaturesEXT fault{};
     VkPhysicalDeviceMutableDescriptorTypeFeaturesEXT mutableDescriptor{}; // descriptor heaps (P94)
     VkPhysicalDeviceDeviceGeneratedCommandsFeaturesEXT generatedCommands{}; // indirect Level 2 (P48)

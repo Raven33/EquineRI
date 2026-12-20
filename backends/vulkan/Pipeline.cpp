@@ -94,6 +94,7 @@ struct ShaderInfo {
     std::vector<Validation::StageValue> inputs;
     std::vector<Validation::StageValue> outputs;
     bool untypedPointers = false; // declares UntypedPointersKHR (P121), in validation builds
+    bool barycentric = false;     // declares FragmentBarycentricKHR (P122), in validation builds
 };
 
 #if EQUINE_VALIDATION
@@ -248,6 +249,7 @@ ShaderInfo reflect(Bytecode bytecode, SpvReflectShaderStageFlagBits stage, const
         info.outputs = stageValues(module.output_variables, module.output_variable_count, "out.var.");
         for (uint32 i = 0; i < module.capability_count; ++i) {
             info.untypedPointers |= module.capabilities[i].value == SpvCapabilityUntypedPointersKHR;
+            info.barycentric |= module.capabilities[i].value == SpvCapabilityFragmentBarycentricKHR;
         }
     }
 #endif
@@ -674,6 +676,7 @@ Pipeline createGraphicsPipeline(Device &device, const GraphicsPipelineDesc &desc
     for (const Stage &stage : stageList) {
         const ShaderInfo info = reflect(stage.code, stage.reflectStage, kCall, stage.name);
         EQ_VALIDATE(Validation::checkUntypedPointers(info.untypedPointers, state.untypedPointers, kCall, stage.name));
+        EQ_VALIDATE(Validation::checkBarycentrics(info.barycentric, state.barycentric, kCall, stage.name));
         if (const Validation::CheckResult clash =
                 Validation::mergeConstantBuffers(constantBuffers, info.constantBuffers, kCall, stage.name)) {
             reportError(ErrorCategory::eProgrammerError, *clash);

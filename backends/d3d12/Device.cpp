@@ -244,6 +244,11 @@ Device createDevice(const DeviceDesc &desc, const NativeDeviceAdditions &additio
         int64 && SUCCEEDED(state->device->CheckFeatureSupport(D3D12_FEATURE_D3D12_OPTIONS11, &options11, sizeof(options11))) &&
         options11.AtomicInt64OnDescriptorHeapResourceSupported;
 
+    D3D12_FEATURE_DATA_D3D12_OPTIONS3 options3{};
+    const bool barycentrics =
+        SUCCEEDED(state->device->CheckFeatureSupport(D3D12_FEATURE_D3D12_OPTIONS3, &options3, sizeof(options3))) &&
+        options3.BarycentricsSupported;
+
     // Resource binding tier 3 and the root signature's 64-DWORD budget (P44).
     device.limits = {
         .maxResourceDescriptors = D3D12_MAX_SHADER_VISIBLE_DESCRIPTOR_HEAP_SIZE_TIER_2,
@@ -265,6 +270,7 @@ Device createDevice(const DeviceDesc &desc, const NativeDeviceAdditions &additio
         .int64BufferAtomics = int64Buffer,
         .int64SharedAtomics = int64Shared,
         .int64RawBufferAtomics = int64Buffer, // DXIL has the Interlocked*64 methods natively (P121)
+        .barycentrics = barycentrics,
         .accelerationStructureScratchAlignment = D3D12_RAYTRACING_ACCELERATION_STRUCTURE_BYTE_ALIGNMENT,
         .depthResolveModes = state->depthResolveModes,
         .stencilResolveModes = state->stencilResolveModes,

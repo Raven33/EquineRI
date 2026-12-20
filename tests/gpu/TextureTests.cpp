@@ -820,6 +820,43 @@ EQ_TEST(texture, indexed_draw_with_blending) {
     RI::destroyTexture(f.device, target);
 }
 
+// SV_Barycentrics weighs the vertices in the order the draw gives them, on
+// both backends (P122): fullscreen_vs's triangle has its vertices at uv (0, 0),
+// (2, 0) and (0, 2) of the target, so the pixel at uv (x, y) reads
+// (1 - x/2 - y/2, x/2, y/2), with w = 1 everywhere.
+EQ_TEST(texture, barycentrics) {
+    Fixture f;
+    if (!f.device.limits.barycentrics) {
+        std::printf("no SV_Barycentrics (DeviceLimits::barycentrics): skipped\n");
+        return;
+    }
+    RI::Texture target = placeTexture(f.device, f.gpu,
+                                      {.width = kSize, .height = kSize, .format = RI::Format::eRGBA16Float,
+                                       .usage = RI::TextureUsage::eRenderTarget | RI::TextureUsage::eSampled});
+    std::vector<std::byte> vs = loadShader("fullscreen_vs"), ps = loadShader("barycentrics_ps");
+    RI::Pipeline pipeline =
+        RI::createGraphicsPipeline(f.device, {.vertex = vs, .pixel = ps, .colorFormats = {RI::Format::eRGBA16Float}});
+    RI::cmdBeginRendering(f.cmd, {.colors = {{.view = target.view, .load = RI::LoadOp::eClear}}});
+    RI::cmdSetPipeline(f.cmd, pipeline);
+    RI::Helpers::cmdSetRootData(f.cmd, DrawRoot{.depth = 0.5f});
+    RI::cmdDraw(f.cmd, 3);
+    RI::cmdEndRendering(f.cmd);
+    const std::vector<float> texels = f.readBack(target.view);
+    bool matches = true;
+    for (uint32 y = 0; y < kSize; ++y) {
+        for (uint32 x = 0; x < kSize; ++x) {
+            const float u = (x + 0.5f) / kSize, v = (y + 0.5f) / kSize;
+            const float expected[3] = {1.0f - u / 2 - v / 2, u / 2, v / 2};
+            for (uint32 c = 0; c < 3; ++c) {
+                matches &= std::abs(texels[(y * kSize + x) * 4 + c] - expected[c]) < 2e-3f;
+            }
+        }
+    }
+    EQ_CHECK(matches);
+    RI::destroyPipeline(f.device, pipeline);
+    RI::destroyTexture(f.device, target);
+}
+
 // SV_VertexID leaves out the first vertex and the vertex offset on every
 // backend (P117): two additive draws, each of fullscreen_vs's vertices 0 to 2
 // (the full-screen triangle), one from firstVertex 3 and one indexed with

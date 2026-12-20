@@ -30,6 +30,7 @@ set(EQUINE_RI_TEST_NAMES
     validation.query_nesting
     validation.int64_atomics
     validation.untyped_pointers
+    validation.barycentrics
     validation.tracker_across_threads
     validation.buffer_view_size
     validation.group_counts
@@ -119,6 +120,7 @@ set(EQUINE_GPU_SHARED_TEST_NAMES
     texture.copy_depth_upload
     texture.occlusion_and_statistics
     texture.indexed_draw_with_blending
+    texture.barycentrics
     texture.vertex_id_excludes_offsets
     texture.instance_id_excludes_first_instance
     texture.start_locations_add_offsets_back
@@ -235,7 +237,7 @@ function(equine_add_gpu_test_shaders exe)
     # SV_StartVertexLocation and SV_StartInstanceLocation need shader model 6.8.
     equine_add_shaders(${exe} PROFILE vs_6_8 SOURCES "${dir}/start_location_vs.hlsl")
     equine_add_shaders(${exe} PROFILE ps_6_6 SOURCES "${dir}/solid_ps.hlsl" "${dir}/per_primitive_ps.hlsl" "${dir}/link_ps.hlsl" "${dir}/link_skip_ps.hlsl"
-                       "${dir}/color_ps.hlsl" "${dir}/storage_raster_ps.hlsl" "${dir}/constant_buffer_ps.hlsl")
+                       "${dir}/color_ps.hlsl" "${dir}/storage_raster_ps.hlsl" "${dir}/constant_buffer_ps.hlsl" "${dir}/barycentrics_ps.hlsl")
     equine_add_shaders(${exe} PROFILE gs_6_6 SOURCES "${dir}/fullscreen_gs.hlsl" "${dir}/layered_gs.hlsl"
                        "${dir}/layered_depth_gs.hlsl")
     equine_add_shaders(${exe} PROFILE hs_6_6 SOURCES "${dir}/patch_hs.hlsl")

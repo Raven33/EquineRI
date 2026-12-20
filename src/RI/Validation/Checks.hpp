@@ -202,6 +202,12 @@ CheckResult checkInt64Atomics(bool usesHeapAtomics, bool usesSharedAtomics, bool
 CheckResult checkUntypedPointers(bool usesUntypedPointers, bool hasUntypedPointers, std::string_view call,
                                  std::string_view stage);
 
+// A SPIR-V shader declaring the FragmentBarycentricKHR capability (SV_Barycentrics)
+// runs on a device with fragmentShaderBarycentric (P122). Vulkan only: D3D12's
+// debug layer reports the DXIL case.
+CheckResult checkBarycentrics(bool usesBarycentrics, bool hasBarycentrics, std::string_view call,
+                              std::string_view stage);
+
 // A mesh-primitives query is not begun inside an open statistics query (P105):
 // NVIDIA's D3D12 driver then counts no primitives, silently. Begun first, or
 // alone, it counts on both backends.

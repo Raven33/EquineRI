@@ -192,6 +192,17 @@ EQ_TEST(validation, untyped_pointers) {
              missing->find("int64RawBufferAtomics") != std::string::npos);
 }
 
+// A SPIR-V pixel shader's barycentrics against the device's feature (P122).
+EQ_TEST(validation, barycentrics) {
+    using namespace RI::Validation;
+    EQ_CHECK(!checkBarycentrics(true, true, "createGraphicsPipeline", "pixel"));
+    EQ_CHECK(!checkBarycentrics(false, false, "createGraphicsPipeline", "pixel"));
+    const CheckResult missing = checkBarycentrics(true, false, "createGraphicsPipeline", "pixel");
+    EQ_CHECK(missing && missing->find("createGraphicsPipeline: the pixel shader") != std::string::npos &&
+             missing->find("VK_KHR_fragment_shader_barycentric") != std::string::npos &&
+             missing->find("DeviceLimits::barycentrics") != std::string::npos);
+}
+
 // A mesh-primitives query is not begun inside an open statistics query (P105).
 EQ_TEST(validation, query_nesting) {
     using namespace RI::Validation;

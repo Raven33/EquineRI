@@ -214,6 +214,16 @@ CheckResult checkUntypedPointers(bool usesUntypedPointers, bool hasUntypedPointe
     return {};
 }
 
+CheckResult checkBarycentrics(bool usesBarycentrics, bool hasBarycentrics, std::string_view call,
+                              std::string_view stage) {
+    if (usesBarycentrics && !hasBarycentrics) {
+        return std::format("{}: the {} shader reads SV_Barycentrics (FragmentBarycentricKHR), which this GPU lacks "
+                           "(VK_KHR_fragment_shader_barycentric, DeviceLimits::barycentrics)",
+                           call, stage);
+    }
+    return {};
+}
+
 CheckResult checkQueryNesting(QueryType beginning, uint32 openStatistics) {
     if (beginning == QueryType::eMeshPrimitives && openStatistics > 0) {
         return std::string("cmdBeginQuery: a mesh-primitives query begun inside an open statistics query counts "
