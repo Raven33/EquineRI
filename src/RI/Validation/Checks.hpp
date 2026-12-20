@@ -208,6 +208,11 @@ CheckResult checkUntypedPointers(bool usesUntypedPointers, bool hasUntypedPointe
 CheckResult checkBarycentrics(bool usesBarycentrics, bool hasBarycentrics, std::string_view call,
                               std::string_view stage);
 
+// A SPIR-V compute shader taking derivatives declares ComputeDerivativeGroupQuadsKHR
+// or ComputeDerivativeGroupLinearKHR, after its group size; each needs its own
+// feature (P123). The arguments say which ones the device lacks. Vulkan only.
+CheckResult checkComputeDerivatives(bool missingQuads, bool missingLinear, std::string_view call);
+
 // A mesh-primitives query is not begun inside an open statistics query (P105):
 // NVIDIA's D3D12 driver then counts no primitives, silently. Begun first, or
 // alone, it counts on both backends.

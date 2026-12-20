@@ -52,6 +52,7 @@ struct DeviceSetup {
     bool pushDescriptorExtension = false; // VK_KHR_push_descriptor, before Vulkan 1.4 (P112)
     bool untypedPointers = false;         // VK_KHR_shader_untyped_pointers (P121)
     bool barycentric = false;             // VK_KHR_fragment_shader_barycentric (P122)
+    bool computeDerivatives = false;      // VK_KHR_compute_shader_derivatives (P123)
 };
 
 // RI's extensions (P60 (2)), each enabled when the GPU has it.
@@ -93,6 +94,7 @@ DeviceSetup chooseSetup(VkPhysicalDevice physicalDevice, uint32 apiVersion) {
     setup.untypedPointers = use(VK_KHR_SHADER_UNTYPED_POINTERS_EXTENSION_NAME);
 #endif
     setup.barycentric = use(VK_KHR_FRAGMENT_SHADER_BARYCENTRIC_EXTENSION_NAME); // SV_Barycentrics (P122); optional
+    setup.computeDerivatives = use(VK_KHR_COMPUTE_SHADER_DERIVATIVES_EXTENSION_NAME); // P123; optional
     if (EQUINE_VALIDATION) {
         setup.fault = use(VK_EXT_DEVICE_FAULT_EXTENSION_NAME); // P53 (2)
     }
@@ -131,6 +133,7 @@ struct FeatureChain {
         f.untypedPointers.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_SHADER_UNTYPED_POINTERS_FEATURES_KHR;
 #endif
         f.barycentric.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FRAGMENT_SHADER_BARYCENTRIC_FEATURES_KHR;
+        f.computeDerivatives.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_COMPUTE_SHADER_DERIVATIVES_FEATURES_KHR;
         f.fault.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FAULT_FEATURES_EXT;
         f.mutableDescriptor.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_MUTABLE_DESCRIPTOR_TYPE_FEATURES_EXT;
         f.generatedCommands.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_DEVICE_GENERATED_COMMANDS_FEATURES_EXT;
@@ -160,6 +163,9 @@ struct FeatureChain {
 #endif
         if (setup.barycentric) {
             chain.push_back(&f.barycentric);
+        }
+        if (setup.computeDerivatives) {
+            chain.push_back(&f.computeDerivatives);
         }
         if (setup.fault) {
             chain.push_back(&f.fault);
@@ -198,7 +204,8 @@ DeviceFeatures queryDefaultFeatures(VkPhysicalDevice physicalDevice, const Devic
 #ifdef VK_KHR_shader_untyped_pointers
                     static_cast<void *>(&f.untypedPointers),
 #endif
-                    static_cast<void *>(&f.barycentric), static_cast<void *>(&f.fault),
+                    static_cast<void *>(&f.barycentric), static_cast<void *>(&f.computeDerivatives),
+                    static_cast<void *>(&f.fault),
                     static_cast<void *>(&f.mutableDescriptor),
                     static_cast<void *>(&f.generatedCommands)}) {
         static_cast<VkBaseOutStructure *>(s)->pNext = nullptr;
@@ -639,6 +646,10 @@ Device createDevice(const DeviceDesc &desc, const NativeDeviceAdditions &additio
     device.limits.int64RawBufferAtomics = device.limits.int64BufferAtomics && state->untypedPointers;
     state->barycentric = setup.barycentric && chain.f.barycentric.fragmentShaderBarycentric == VK_TRUE;
     device.limits.barycentrics = state->barycentric;
+    state->derivativeQuads = setup.computeDerivatives && chain.f.computeDerivatives.computeDerivativeGroupQuads == VK_TRUE;
+    state->derivativeLinear = setup.computeDerivatives && chain.f.computeDerivatives.computeDerivativeGroupLinear == VK_TRUE;
+    // DXC picks quads or linear from the group size, so a shader may need either.
+    device.limits.computeDerivatives = state->derivativeQuads && state->derivativeLinear;
     state->pipelineStatistics =
         VK_QUERY_PIPELINE_STATISTIC_INPUT_ASSEMBLY_VERTICES_BIT | VK_QUERY_PIPELINE_STATISTIC_INPUT_ASSEMBLY_PRIMITIVES_BIT |
         VK_QUERY_PIPELINE_STATISTIC_VERTEX_SHADER_INVOCATIONS_BIT | VK_QUERY_PIPELINE_STATISTIC_CLIPPING_INVOCATIONS_BIT |

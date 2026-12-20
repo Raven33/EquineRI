@@ -203,6 +203,18 @@ EQ_TEST(validation, barycentrics) {
              missing->find("DeviceLimits::barycentrics") != std::string::npos);
 }
 
+// A SPIR-V compute shader's derivative groups against the device's features (P123).
+EQ_TEST(validation, compute_derivatives) {
+    using namespace RI::Validation;
+    EQ_CHECK(!checkComputeDerivatives(false, false, "createComputePipeline"));
+    const CheckResult quads = checkComputeDerivatives(true, false, "createComputePipeline");
+    EQ_CHECK(quads && quads->find("createComputePipeline: the compute shader") != std::string::npos &&
+             quads->find("ComputeDerivativeGroupQuadsKHR") != std::string::npos &&
+             quads->find("DeviceLimits::computeDerivatives") != std::string::npos);
+    const CheckResult linear = checkComputeDerivatives(false, true, "createComputePipeline");
+    EQ_CHECK(linear && linear->find("ComputeDerivativeGroupLinearKHR") != std::string::npos);
+}
+
 // A mesh-primitives query is not begun inside an open statistics query (P105).
 EQ_TEST(validation, query_nesting) {
     using namespace RI::Validation;

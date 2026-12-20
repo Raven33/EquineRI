@@ -271,6 +271,7 @@ Device createDevice(const DeviceDesc &desc, const NativeDeviceAdditions &additio
         .int64SharedAtomics = int64Shared,
         .int64RawBufferAtomics = int64Buffer, // DXIL has the Interlocked*64 methods natively (P121)
         .barycentrics = barycentrics,
+        .computeDerivatives = true, // shader model 6.6, which RI requires
         .accelerationStructureScratchAlignment = D3D12_RAYTRACING_ACCELERATION_STRUCTURE_BYTE_ALIGNMENT,
         .depthResolveModes = state->depthResolveModes,
         .stencilResolveModes = state->stencilResolveModes,

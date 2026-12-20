@@ -278,6 +278,58 @@ EQ_TEST(compute, int64_atomics) {
     RI::freeMemory(device, readbackMemory);
     RI::destroyDevice(device);
 }
+// ddx_fine and ddy_fine in a compute shader read the neighbours of a 2x2 quad
+// of threads (P123): derivatives.hlsl's threads hold 3x + 5y, so every thread
+// reads 3 and 5.
+EQ_TEST(compute, derivatives) {
+    RI::Device device = createTestDevice();
+    if (!device.limits.computeDerivatives) {
+        std::printf("no derivatives in compute shaders (computeDerivatives): skipped\n");
+        RI::destroyDevice(device);
+        return;
+    }
+    constexpr uint32 kThreads = 64;
+    const RI::BufferDesc desc{.size = kThreads * 2 * sizeof(float),
+                              .usage = RI::BufferUsage::eReadWrite | RI::BufferUsage::eCopySrc};
+    const RI::MemoryRequirements req = RI::bufferRequirements(device, desc);
+    RI::Memory gpuMemory = RI::allocateMemory(device, RI::MemoryKind::eGPU, req.size);
+    RI::Memory readbackMemory = RI::allocateMemory(device, RI::MemoryKind::eReadback, 1 << 16);
+    RI::Buffer values = RI::createBuffer(device, gpuMemory, 0, desc);
+    RI::Buffer result =
+        RI::createBuffer(device, readbackMemory, 0, {.size = desc.size, .usage = RI::BufferUsage::eCopyDst});
+    RI::DescriptorHeap heap = RI::createDescriptorHeap(device, {.resourceCount = 4});
+    RI::writeDescriptors(device, heap, {{.slot = 1, .descriptor = RI::ReadWriteView{.buffer = values}}});
+    const std::vector<std::byte> bytecode = loadShader("derivatives");
+    RI::Pipeline pipeline = RI::createComputePipeline(device, {.shader = bytecode});
+
+    RI::CommandList cmd = RI::createCommandList(device);
+    RI::cmdBegin(cmd);
+    RI::cmdSetHeap(cmd, heap);
+    RI::cmdSetPipeline(cmd, pipeline);
+    RI::Helpers::cmdSetRootData(cmd, uint32{1});
+    RI::cmdDispatch(cmd, 1, 1, 1);
+    RI::cmdBarrier(cmd, RI::Stage::eCompute, RI::Stage::eCopy);
+    RI::cmdCopyBuffer(cmd, values, 0, result, 0, desc.size);
+    RI::cmdEnd(cmd);
+    RI::wait(device.graphicsQueue, RI::submit(device.graphicsQueue, cmd));
+
+    const auto *out = static_cast<const float *>(result.mapped);
+    bool matches = true;
+    for (uint32 i = 0; i < kThreads; ++i) {
+        matches &= out[2 * i] == 3.0f && out[2 * i + 1] == 5.0f;
+    }
+    EQ_CHECK(matches);
+
+    RI::destroyCommandList(device, cmd);
+    RI::destroyPipeline(device, pipeline);
+    RI::destroyDescriptorHeap(device, heap);
+    RI::destroyBuffer(device, result);
+    RI::destroyBuffer(device, values);
+    RI::freeMemory(device, readbackMemory);
+    RI::freeMemory(device, gpuMemory);
+    RI::destroyDevice(device);
+}
+
 
 // 64-bit atomics on a RWByteAddressBuffer, a raw view (P121): every
 // Interlocked*64 method of atomic64_raw.hlsl, on values above 2^32. Skipped

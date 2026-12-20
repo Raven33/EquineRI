@@ -31,6 +31,7 @@ set(EQUINE_RI_TEST_NAMES
     validation.int64_atomics
     validation.untyped_pointers
     validation.barycentrics
+    validation.compute_derivatives
     validation.tracker_across_threads
     validation.buffer_view_size
     validation.group_counts
@@ -154,6 +155,7 @@ set(EQUINE_GPU_SHARED_TEST_NAMES
     texture.rendering_desc_without_attachment_reports
     compute.int64_atomics
     compute.int64_raw_atomics
+    compute.derivatives
     helpers.allocators
     helpers.transfers
     helpers.frame_ring_and_profiler
@@ -229,7 +231,7 @@ function(equine_add_gpu_test_shaders exe)
     equine_add_shaders(${exe} PROFILE cs_6_6 SOURCES "${dir}/fill.hlsl" "${dir}/read_texture.hlsl" "${dir}/write_storage.hlsl"
                        "${dir}/sample_texture.hlsl" "${dir}/sample_cube.hlsl" "${dir}/write_faces.hlsl"
                        "${dir}/read_volume.hlsl"
-                       "${dir}/ray_query.hlsl" "${dir}/atomic64.hlsl" "${dir}/grid_count.hlsl"
+                       "${dir}/ray_query.hlsl" "${dir}/atomic64.hlsl" "${dir}/grid_count.hlsl" "${dir}/derivatives.hlsl"
                        "${dir}/constant_buffers.hlsl" "${dir}/constant_buffer_budget.hlsl" "${dir}/constant_buffer_bad.hlsl")
     equine_add_shaders(${exe} PROFILE vs_6_6 SOURCES "${dir}/fullscreen_vs.hlsl" "${dir}/link_vs.hlsl"
                        "${dir}/lines_vs.hlsl" "${dir}/triangle_vs.hlsl" "${dir}/point_vs.hlsl" "${dir}/patch_vs.hlsl"

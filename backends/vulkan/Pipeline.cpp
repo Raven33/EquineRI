@@ -95,6 +95,8 @@ struct ShaderInfo {
     std::vector<Validation::StageValue> outputs;
     bool untypedPointers = false; // declares UntypedPointersKHR (P121), in validation builds
     bool barycentric = false;     // declares FragmentBarycentricKHR (P122), in validation builds
+    bool derivativeQuads = false; // declares ComputeDerivativeGroupQuadsKHR (P123), in validation builds
+    bool derivativeLinear = false; // declares ComputeDerivativeGroupLinearKHR (P123), in validation builds
 };
 
 #if EQUINE_VALIDATION
@@ -250,6 +252,8 @@ ShaderInfo reflect(Bytecode bytecode, SpvReflectShaderStageFlagBits stage, const
         for (uint32 i = 0; i < module.capability_count; ++i) {
             info.untypedPointers |= module.capabilities[i].value == SpvCapabilityUntypedPointersKHR;
             info.barycentric |= module.capabilities[i].value == SpvCapabilityFragmentBarycentricKHR;
+            info.derivativeQuads |= module.capabilities[i].value == SpvCapabilityComputeDerivativeGroupQuadsKHR;
+            info.derivativeLinear |= module.capabilities[i].value == SpvCapabilityComputeDerivativeGroupLinearKHR;
         }
     }
 #endif
@@ -571,6 +575,9 @@ VkCullModeFlags cullOf(CullMode cull) {
 Pipeline createComputePipeline(Device &device, const ComputePipelineDesc &desc) {
     DeviceState &state = *device.internal.state;
     const ShaderInfo info = reflect(desc.shader, SPV_REFLECT_SHADER_STAGE_COMPUTE_BIT, "createComputePipeline", "compute");
+    EQ_VALIDATE(Validation::checkComputeDerivatives(info.derivativeQuads && !state.derivativeQuads,
+                                                    info.derivativeLinear && !state.derivativeLinear,
+                                                    "createComputePipeline"));
     EQ_VALIDATE(Validation::checkUntypedPointers(info.untypedPointers, state.untypedPointers, "createComputePipeline",
                                                  "compute"));
     const VkPipelineLayout layout =

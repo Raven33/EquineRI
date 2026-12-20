@@ -214,6 +214,16 @@ CheckResult checkUntypedPointers(bool usesUntypedPointers, bool hasUntypedPointe
     return {};
 }
 
+CheckResult checkComputeDerivatives(bool missingQuads, bool missingLinear, std::string_view call) {
+    if (missingQuads || missingLinear) {
+        return std::format("{}: the compute shader takes derivatives in {} groups ({}), which this GPU lacks "
+                           "(VK_KHR_compute_shader_derivatives, DeviceLimits::computeDerivatives)",
+                           call, missingQuads ? "quad" : "linear",
+                           missingQuads ? "ComputeDerivativeGroupQuadsKHR" : "ComputeDerivativeGroupLinearKHR");
+    }
+    return {};
+}
+
 CheckResult checkBarycentrics(bool usesBarycentrics, bool hasBarycentrics, std::string_view call,
                               std::string_view stage) {
     if (usesBarycentrics && !hasBarycentrics) {
