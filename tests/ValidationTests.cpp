@@ -181,6 +181,17 @@ EQ_TEST(validation, int64_atomics) {
              shared->find("int64SharedAtomics") != std::string::npos);
 }
 
+// A SPIR-V shader's untyped pointers against the device's feature (P121).
+EQ_TEST(validation, untyped_pointers) {
+    using namespace RI::Validation;
+    EQ_CHECK(!checkUntypedPointers(true, true, "createComputePipeline", "compute"));
+    EQ_CHECK(!checkUntypedPointers(false, false, "createComputePipeline", "compute"));
+    const CheckResult missing = checkUntypedPointers(true, false, "createGraphicsPipeline", "pixel");
+    EQ_CHECK(missing && missing->find("createGraphicsPipeline: the pixel shader") != std::string::npos &&
+             missing->find("VK_KHR_shader_untyped_pointers") != std::string::npos &&
+             missing->find("int64RawBufferAtomics") != std::string::npos);
+}
+
 // A mesh-primitives query is not begun inside an open statistics query (P105).
 EQ_TEST(validation, query_nesting) {
     using namespace RI::Validation;

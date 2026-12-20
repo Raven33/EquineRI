@@ -29,6 +29,7 @@ set(EQUINE_RI_TEST_NAMES
     validation.rendering_without_attachments
     validation.query_nesting
     validation.int64_atomics
+    validation.untyped_pointers
     validation.tracker_across_threads
     validation.buffer_view_size
     validation.group_counts
@@ -150,6 +151,7 @@ set(EQUINE_GPU_SHARED_TEST_NAMES
     texture.rendering_without_attachments
     texture.rendering_desc_without_attachment_reports
     compute.int64_atomics
+    compute.int64_raw_atomics
     helpers.allocators
     helpers.transfers
     helpers.frame_ring_and_profiler
@@ -241,6 +243,13 @@ function(equine_add_gpu_test_shaders exe)
     equine_add_shaders(${exe} PROFILE ms_6_6 SOURCES "${dir}/fullscreen_ms.hlsl" "${dir}/fullscreen_payload_ms.hlsl"
         "${dir}/per_primitive_ms.hlsl")
     equine_add_shaders(${exe} PROFILE as_6_6 SOURCES "${dir}/fullscreen_as.hlsl")
+    # RWByteAddressBuffer 64-bit atomics need a DXC with the SPIR-V fix (P121,
+    # EQUINE_DXC_DIR); without one, compute.int64_raw_atomics skips.
+    get_property(raw_int64_atomics GLOBAL PROPERTY EQUINE_DXC_SPIRV_RAW_INT64_ATOMICS)
+    if (raw_int64_atomics)
+        equine_add_shaders(${exe} PROFILE cs_6_6 SOURCES "${dir}/atomic64_raw.hlsl")
+        target_compile_definitions(${exe} PRIVATE EQUINE_TEST_RAW_INT64_ATOMICS=1)
+    endif()
 endfunction()
 
 # equine_add_gpu_tests(<exe> <prefix> <names...>): one CTest entry per case.

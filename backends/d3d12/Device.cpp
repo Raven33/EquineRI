@@ -264,6 +264,7 @@ Device createDevice(const DeviceDesc &desc, const NativeDeviceAdditions &additio
         .samplerMinMax = state->samplerMinMax,
         .int64BufferAtomics = int64Buffer,
         .int64SharedAtomics = int64Shared,
+        .int64RawBufferAtomics = int64Buffer, // DXIL has the Interlocked*64 methods natively (P121)
         .accelerationStructureScratchAlignment = D3D12_RAYTRACING_ACCELERATION_STRUCTURE_BYTE_ALIGNMENT,
         .depthResolveModes = state->depthResolveModes,
         .stencilResolveModes = state->stencilResolveModes,

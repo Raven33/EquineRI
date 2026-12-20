@@ -89,6 +89,7 @@ EQ_SIGNATURE(isReached, bool (*)(RI::Queue &, RI::TimelinePoint));
 EQ_FIELD(DeviceLimits, timestampFrequency, uint64);
 EQ_FIELD(DeviceLimits, int64BufferAtomics, bool);
 EQ_FIELD(DeviceLimits, int64SharedAtomics, bool);
+EQ_FIELD(DeviceLimits, int64RawBufferAtomics, bool);
 EQ_FIELD(MemoryRequirements, kinds, uint32);
 
 // Textures and views (P58, P69, P73, P74)

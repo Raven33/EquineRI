@@ -29,6 +29,7 @@ native API ([P60](../design-notes/decisions.md#p60)).
 | `samplerMinMax` | Whether [`Reduction::eMin` and `Reduction::eMax` samplers](writeSamplers.md) are supported | `samplerFilterMinmax` (Vulkan 1.2) | `D3D12_OPTIONS::TiledResourcesTier` at least 2 |
 | `int64BufferAtomics` | Whether 64-bit integer atomics (`InterlockedAdd`, `InterlockedMin`, … on `uint64_t`/`int64_t`) are supported on buffers reached through the descriptor heap ([P105](../design-notes/decisions.md#p105)) | `shaderBufferInt64Atomics` and `shaderInt64` | `D3D12_OPTIONS11::AtomicInt64OnDescriptorHeapResourceSupported` and `D3D12_OPTIONS1::Int64ShaderOps` |
 | `int64SharedAtomics` | Whether 64-bit integer atomics are supported on `groupshared` memory ([P105](../design-notes/decisions.md#p105)) | `shaderSharedInt64Atomics` and `shaderInt64` | `D3D12_OPTIONS9::AtomicInt64OnGroupSharedSupported` and `Int64ShaderOps` |
+| `int64RawBufferAtomics` | Whether the 64-bit atomic methods of `RWByteAddressBuffer` (`InterlockedAdd64`, `InterlockedMin64`, `InterlockedCompareExchange64`, …) are supported ([P121](../design-notes/decisions.md#p121)). On SPIR-V they need a DXC with the fix, which no release has yet (`EQUINE_DXC_DIR`) | `int64BufferAtomics` and `shaderUntypedPointers` (`VK_KHR_shader_untyped_pointers`), since DXC reaches the buffer through untyped pointers | Equal to `int64BufferAtomics`: DXIL has the methods natively |
 | `workGraphs` | Whether [work graphs](workgraphs.md) are supported | Never (D3D12 only) | `D3D12_OPTIONS21::WorkGraphsTier` at least 1.0 |
 | `depthResolveModes`, `stencilResolveModes` | Bitmask of supported depth and stencil [resolve](resolve.md) modes, with one bit per mode via `resolveModeBit(mode)` | `VkPhysicalDeviceDepthStencilResolveProperties` | Programmable sample positions tier 2: depth average/min/max, stencil min/max |
 
@@ -36,6 +37,13 @@ If a shader uses 64-bit integer atomics when `int64BufferAtomics` or `int64Share
 `false`, pipeline creation fails with a **programmer error** in validation builds. On D3D12,
 RI reads the atomic usage from the DXIL bytecode and names the offending shader stage; on
 Vulkan, the Vulkan validation layer reports the violation ([P105](../design-notes/decisions.md#p105)).
+
+On Vulkan, a SPIR-V shader that declares the `UntypedPointersKHR` capability, as DXC's
+`RWByteAddressBuffer` 64-bit atomics do, also fails pipeline creation with a programmer error in
+validation builds when the device lacks `shaderUntypedPointers`, that is when
+`int64RawBufferAtomics` is `false` on a device with `int64BufferAtomics`
+([P121](../design-notes/decisions.md#p121)). AMD's Windows Vulkan driver lacks the extension; a
+`RWStructuredBuffer<uint64_t>` (`int64BufferAtomics`) works everywhere.
 
 ## Signature
 

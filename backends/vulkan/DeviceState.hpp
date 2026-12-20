@@ -86,6 +86,7 @@ struct DeviceState {
     uint32 maxSamplers = 0;      // maxSamplerAllocationCount
     float maxAnisotropy = 1.0f;  // maxSamplerAnisotropy
     bool samplerMinMax = false;  // samplerFilterMinmax
+    bool untypedPointers = false; // shaderUntypedPointers (P121)
     // The statistics counters RI asks for (P71): geometry and tessellation
     // ones only where the GPU has those stages.
     VkQueryPipelineStatisticFlags pipelineStatistics = 0; // the classic counters (QueryType::ePipelineStatistics)

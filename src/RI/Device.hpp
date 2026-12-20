@@ -70,6 +70,7 @@ struct DeviceLimits {
     bool samplerMinMax = false;        // Reduction::eMin and eMax samplers
     bool int64BufferAtomics = false;   // 64-bit integer atomics on buffers reached through the heap (P105)
     bool int64SharedAtomics = false;   // 64-bit integer atomics on groupshared memory (P105)
+    bool int64RawBufferAtomics = false;               // the same on RWByteAddressBuffer, Interlocked*64 (P121)
     uint32 accelerationStructureScratchAlignment = 0; // scratch buffer offsets (P49)
     // Depth and stencil resolve modes (P76): resolveModeBit(mode) per mode.
     uint32 depthResolveModes = 0;

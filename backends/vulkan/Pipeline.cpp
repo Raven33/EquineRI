@@ -93,6 +93,7 @@ struct ShaderInfo {
     // The values passed between stages (P101), in validation builds.
     std::vector<Validation::StageValue> inputs;
     std::vector<Validation::StageValue> outputs;
+    bool untypedPointers = false; // declares UntypedPointersKHR (P121), in validation builds
 };
 
 #if EQUINE_VALIDATION
@@ -245,6 +246,9 @@ ShaderInfo reflect(Bytecode bytecode, SpvReflectShaderStageFlagBits stage, const
     if (problem.empty()) {
         info.inputs = stageValues(module.input_variables, module.input_variable_count, "in.var.");
         info.outputs = stageValues(module.output_variables, module.output_variable_count, "out.var.");
+        for (uint32 i = 0; i < module.capability_count; ++i) {
+            info.untypedPointers |= module.capabilities[i].value == SpvCapabilityUntypedPointersKHR;
+        }
     }
 #endif
 
@@ -565,6 +569,8 @@ VkCullModeFlags cullOf(CullMode cull) {
 Pipeline createComputePipeline(Device &device, const ComputePipelineDesc &desc) {
     DeviceState &state = *device.internal.state;
     const ShaderInfo info = reflect(desc.shader, SPV_REFLECT_SHADER_STAGE_COMPUTE_BIT, "createComputePipeline", "compute");
+    EQ_VALIDATE(Validation::checkUntypedPointers(info.untypedPointers, state.untypedPointers, "createComputePipeline",
+                                                 "compute"));
     const VkPipelineLayout layout =
         createLayout(state, device.limits, info.rootDataSize, info.constantBuffers, "createComputePipeline");
     const VkShaderModule module = createModule(state, desc.shader);
@@ -667,6 +673,7 @@ Pipeline createGraphicsPipeline(Device &device, const GraphicsPipelineDesc &desc
     [[maybe_unused]] const char *producer = "";
     for (const Stage &stage : stageList) {
         const ShaderInfo info = reflect(stage.code, stage.reflectStage, kCall, stage.name);
+        EQ_VALIDATE(Validation::checkUntypedPointers(info.untypedPointers, state.untypedPointers, kCall, stage.name));
         if (const Validation::CheckResult clash =
                 Validation::mergeConstantBuffers(constantBuffers, info.constantBuffers, kCall, stage.name)) {
             reportError(ErrorCategory::eProgrammerError, *clash);

@@ -5,8 +5,14 @@
 # signer (dxil.dll / libdxil.so), so DXIL compiled on any platform loads on
 # D3D12. Used by tests and samples; RI itself consumes bytecode only (P29).
 #
+# Options:
+#   EQUINE_DXC_DIR                                 - a DXC build's bin directory, used instead of the
+#                                                    release's dxc (P121); empty by default
+#
 # Provides:
 #   EQUINE_DXC_EXECUTABLE                          - the dxc executable
+#   EQUINE_DXC_SPIRV_RAW_INT64_ATOMICS             - ON when that dxc compiles RWByteAddressBuffer
+#                                                    64-bit atomics to SPIR-V (also a global property)
 #   equine_add_shaders(<target> PROFILE <p> SOURCES <files...>)
 #       compiles each file to <build>/shaders/<name>.spv and <name>.dxil, adds
 #       them as dependencies of <target>, and defines EQUINE_SHADER_DIR on it.
@@ -55,7 +61,61 @@ if (NOT EXISTS "${EQUINE_DXC_EXECUTABLE}")
         message(FATAL_ERROR "DXC extraction is missing '${EQUINE_DXC_EXECUTABLE}'. Delete '${EQUINE_DXC_ROOT}' and reconfigure.")
     endif()
 endif()
-message(STATUS "Equine DXC: ${EQUINE_DXC_VERSION} at ${EQUINE_DXC_EXECUTABLE}")
+
+# A DXC build used instead of the release's compiler (P121): the directory
+# holding its dxc executable, for a fix no release has yet. Its dxc and
+# dxcompiler are copied next to the release's DXIL signer, so DXIL still loads
+# on D3D12 whatever signer the build has; the release's headers stay. Copied
+# with configure_file, so rebuilding that DXC reconfigures and copies again.
+# Shaders already compiled are not recompiled: delete <build>/shaders.
+set(EQUINE_DXC_DIR "" CACHE PATH "Bin directory of a DXC build to use instead of the pinned release's dxc (P121)")
+if (EQUINE_DXC_DIR)
+    get_filename_component(dxc_dir "${EQUINE_DXC_DIR}" ABSOLUTE)
+    get_filename_component(dxc_exe_name "${EQUINE_DXC_RELATIVE_EXE}" NAME)
+    get_filename_component(dxc_library_name "${EQUINE_DXC_RELATIVE_LIBRARY}" NAME)
+    get_filename_component(dxc_library_dir "${EQUINE_DXC_RELATIVE_LIBRARY}" DIRECTORY)
+    get_filename_component(dxc_exe_dir "${EQUINE_DXC_RELATIVE_EXE}" DIRECTORY)
+    if (WIN32)
+        set(dxc_signer_name "dxil.dll")
+        set(dxc_library_source "${dxc_dir}/${dxc_library_name}")
+    else()
+        # A Linux build puts the libraries in lib/, next to bin/.
+        set(dxc_signer_name "libdxil.so")
+        set(dxc_library_source "${dxc_dir}/../lib/${dxc_library_name}")
+    endif()
+    foreach(file IN ITEMS "${dxc_dir}/${dxc_exe_name}" "${dxc_library_source}")
+        if (NOT EXISTS "${file}")
+            message(FATAL_ERROR "EQUINE_DXC_DIR is '${EQUINE_DXC_DIR}', which lacks '${file}'. "
+                                "Give the bin directory of a DXC build.")
+        endif()
+    endforeach()
+    set(dxc_local "${CMAKE_BINARY_DIR}/_deps/dxc-local")
+    configure_file("${dxc_dir}/${dxc_exe_name}" "${dxc_local}/${dxc_exe_dir}/${dxc_exe_name}" COPYONLY)
+    configure_file("${dxc_library_source}" "${dxc_local}/${dxc_library_dir}/${dxc_library_name}" COPYONLY)
+    configure_file("${EQUINE_DXC_ROOT}/${dxc_library_dir}/${dxc_signer_name}"
+                   "${dxc_local}/${dxc_library_dir}/${dxc_signer_name}" COPYONLY)
+    set(EQUINE_DXC_EXECUTABLE "${dxc_local}/${EQUINE_DXC_RELATIVE_EXE}")
+    set(EQUINE_DXC_LIBRARY "${dxc_local}/${EQUINE_DXC_RELATIVE_LIBRARY}")
+    message(STATUS "Equine DXC: the build in ${EQUINE_DXC_DIR}, with the signer of ${EQUINE_DXC_VERSION}, "
+                   "at ${EQUINE_DXC_EXECUTABLE}")
+else()
+    message(STATUS "Equine DXC: ${EQUINE_DXC_VERSION} at ${EQUINE_DXC_EXECUTABLE}")
+endif()
+
+# Whether this DXC compiles RWByteAddressBuffer 64-bit atomics to SPIR-V (P121):
+# 1.9.2609 does not (most methods fail; unsigned Min64/Max64 are truncated to 32
+# bits, which this probe does not see). Tests use it to leave out their shader.
+set(dxc_probe "${CMAKE_BINARY_DIR}/_deps/dxc_probe_raw_int64_atomics.hlsl")
+file(WRITE "${dxc_probe}" "RWByteAddressBuffer b;\n[numthreads(1, 1, 1)] void main() { b.InterlockedAdd64(0, 1); }\n")
+execute_process(
+    COMMAND "${EQUINE_DXC_EXECUTABLE}" -T cs_6_6 -E main -spirv -fspv-target-env=vulkan1.3 "${dxc_probe}"
+    RESULT_VARIABLE dxc_probe_result OUTPUT_QUIET ERROR_QUIET)
+if (dxc_probe_result EQUAL 0)
+    set(EQUINE_DXC_SPIRV_RAW_INT64_ATOMICS ON)
+else()
+    set(EQUINE_DXC_SPIRV_RAW_INT64_ATOMICS OFF)
+endif()
+set_property(GLOBAL PROPERTY EQUINE_DXC_SPIRV_RAW_INT64_ATOMICS ${EQUINE_DXC_SPIRV_RAW_INT64_ATOMICS})
 
 set(EQUINE_SHADER_INCLUDE_DIR "${CMAKE_CURRENT_LIST_DIR}/../shaders")
 # Variables exist only in the directory that include()s this file; the rule

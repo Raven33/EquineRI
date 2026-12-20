@@ -10,6 +10,8 @@
 
 #include <array>
 #include <csignal>
+#include <cstdint>
+#include <cstdio>
 #include <cstdlib>
 #include <cstring>
 #include <fstream>
@@ -275,6 +277,110 @@ EQ_TEST(compute, int64_atomics) {
     RI::freeMemory(device, gpuMemory);
     RI::freeMemory(device, readbackMemory);
     RI::destroyDevice(device);
+}
+
+// 64-bit atomics on a RWByteAddressBuffer, a raw view (P121): every
+// Interlocked*64 method of atomic64_raw.hlsl, on values above 2^32. Skipped
+// where DeviceLimits says the GPU lacks them, and when the build's DXC cannot
+// compile the shader to SPIR-V (1.9.2609 cannot; see EQUINE_DXC_DIR).
+EQ_TEST(compute, int64_raw_atomics) {
+#if !EQUINE_TEST_RAW_INT64_ATOMICS
+    std::printf("this DXC does not compile RWByteAddressBuffer 64-bit atomics to SPIR-V: skipped\n");
+#else
+    RI::Device device = createTestDevice();
+    if (!device.limits.int64RawBufferAtomics) {
+        std::printf("no 64-bit atomics on RWByteAddressBuffer (int64RawBufferAtomics): skipped\n");
+        RI::destroyDevice(device);
+        return;
+    }
+    constexpr uint32 kThreads = 128; // two groups
+    constexpr uint32 kWords = 16;
+    constexpr uint64 kCompareInitial = 0xAAAABBBB00000001ull; // as in the shader
+    constexpr uint64 kStoreInitial = 0x1111222200000003ull;
+    constexpr uint64 kExchangeInitial = 0x0FEDCBA987654321ull;
+    const std::array<uint64, kWords> initial{
+        0,                              // add
+        0,                              // unsigned max
+        ~uint64{0},                     // unsigned min
+        static_cast<uint64>(INT64_MIN), // signed max
+        static_cast<uint64>(INT64_MAX), // signed min
+        ~uint64{0},                     // and
+        0,                              // or
+        0,                              // xor
+        kExchangeInitial,               // exchange
+        0,                              // its original
+        kCompareInitial,                // compare-exchange
+        0,                              // its winners
+        kCompareInitial,                // missed compare-exchange
+        0,                              // its original
+        kStoreInitial,                  // compare-store
+        kStoreInitial,                  // missed compare-store
+    };
+    const RI::BufferDesc desc{.size = sizeof(initial),
+                              .usage = RI::BufferUsage::eReadWrite | RI::BufferUsage::eCopySrc |
+                                       RI::BufferUsage::eCopyDst};
+    const RI::MemoryRequirements req = RI::bufferRequirements(device, desc);
+    RI::Memory gpuMemory = RI::allocateMemory(device, RI::MemoryKind::eGPU, req.size);
+    RI::Memory readbackMemory = RI::allocateMemory(device, RI::MemoryKind::eReadback, 1 << 16);
+    RI::Buffer values = RI::createBuffer(device, gpuMemory, 0, desc);
+    RI::Buffer result =
+        RI::createBuffer(device, readbackMemory, 0, {.size = desc.size, .usage = RI::BufferUsage::eCopyDst});
+    RI::DescriptorHeap heap = RI::createDescriptorHeap(device, {.resourceCount = 4});
+    // No stride: a raw view, RWByteAddressBuffer in HLSL.
+    RI::writeDescriptors(device, heap,
+                         {{.slot = 1, .descriptor = RI::ReadWriteView{.buffer = values}}});
+    const std::vector<std::byte> bytecode = loadShader("atomic64_raw");
+    RI::Pipeline pipeline = RI::createComputePipeline(device, {.shader = bytecode});
+
+    RI::CommandList cmd = RI::createCommandList(device);
+    RI::cmdBegin(cmd);
+    const std::span<const std::byte> bytes = std::as_bytes(std::span(initial));
+    for (uint32 offset = 0; offset < bytes.size(); offset += RI::kMaxSmallWriteSize) {
+        RI::cmdWriteSmallData(cmd, values, offset, bytes.subspan(offset, RI::kMaxSmallWriteSize));
+    }
+    RI::cmdBarrier(cmd, RI::Stage::eCopy, RI::Stage::eCompute);
+    RI::cmdSetHeap(cmd, heap);
+    RI::cmdSetPipeline(cmd, pipeline);
+    RI::Helpers::cmdSetRootData(cmd, uint32{1});
+    RI::cmdDispatch(cmd, kThreads / 64, 1, 1);
+    RI::cmdBarrier(cmd, RI::Stage::eCompute, RI::Stage::eCopy);
+    RI::cmdCopyBuffer(cmd, values, 0, result, 0, desc.size);
+    RI::cmdEnd(cmd);
+    RI::wait(device.graphicsQueue, RI::submit(device.graphicsQueue, cmd));
+
+    // Thread i's value, and its signed form: odd threads positive, even negative.
+    const auto value = [](uint64 i) { return ((i + 1) << 32) | 7; };
+    uint64 sum = 0;
+    uint64 xorAll = 0;
+    for (uint64 i = 0; i < kThreads; ++i) {
+        sum += value(i);
+        xorAll ^= value(i);
+    }
+    const auto *out = static_cast<const uint64 *>(result.mapped);
+    EQ_CHECK(out[0] == sum);
+    EQ_CHECK(out[1] == value(kThreads - 1));
+    EQ_CHECK(out[2] == value(0));
+    EQ_CHECK(static_cast<int64>(out[3]) == static_cast<int64>(value(kThreads - 1)));  // largest odd thread
+    EQ_CHECK(static_cast<int64>(out[4]) == -static_cast<int64>(value(kThreads - 2))); // largest even thread
+    EQ_CHECK(out[5] == 0x00000000FFFFFFFFull);
+    EQ_CHECK(out[6] == 0xFFFFFFFF00000001ull);
+    EQ_CHECK(out[7] == xorAll);
+    EQ_CHECK(out[8] == 0x123456789ABCDEF0ull && out[9] == kExchangeInitial);
+    // One thread's value won; exactly one thread saw the initial value.
+    EQ_CHECK((out[10] & 0xFFFFFFFFull) == 7 && (out[10] >> 32) >= 1 && (out[10] >> 32) <= kThreads);
+    EQ_CHECK(out[11] == 1);
+    EQ_CHECK(out[12] == kCompareInitial && out[13] == kCompareInitial);
+    EQ_CHECK(out[14] == 0xCAFEF00D00000009ull && out[15] == kStoreInitial);
+
+    RI::destroyCommandList(device, cmd);
+    RI::destroyPipeline(device, pipeline);
+    RI::destroyDescriptorHeap(device, heap);
+    RI::destroyBuffer(device, values);
+    RI::destroyBuffer(device, result);
+    RI::freeMemory(device, gpuMemory);
+    RI::freeMemory(device, readbackMemory);
+    RI::destroyDevice(device);
+#endif
 }
 
 // Names and markers (P53): always on; nested regions close in the same list.

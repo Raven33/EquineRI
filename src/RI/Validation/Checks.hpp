@@ -195,6 +195,13 @@ CheckResult checkRenderingSize(const RenderingSize &size);
 CheckResult checkInt64Atomics(bool usesHeapAtomics, bool usesSharedAtomics, bool hasBufferAtomics,
                               bool hasSharedAtomics, std::string_view call, std::string_view stage);
 
+// A SPIR-V shader declaring the UntypedPointersKHR capability runs on a device
+// with shaderUntypedPointers (P121). DXC declares it for RWByteAddressBuffer
+// 64-bit atomics, so the message names DeviceLimits::int64RawBufferAtomics.
+// Vulkan only.
+CheckResult checkUntypedPointers(bool usesUntypedPointers, bool hasUntypedPointers, std::string_view call,
+                                 std::string_view stage);
+
 // A mesh-primitives query is not begun inside an open statistics query (P105):
 // NVIDIA's D3D12 driver then counts no primitives, silently. Begun first, or
 // alone, it counts on both backends.

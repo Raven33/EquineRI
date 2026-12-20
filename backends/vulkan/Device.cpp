@@ -50,6 +50,7 @@ struct DeviceSetup {
     bool mutableDescriptor = false;
     bool generatedCommands = false;
     bool pushDescriptorExtension = false; // VK_KHR_push_descriptor, before Vulkan 1.4 (P112)
+    bool untypedPointers = false;         // VK_KHR_shader_untyped_pointers (P121)
 };
 
 // RI's extensions (P60 (2)), each enabled when the GPU has it.
@@ -86,6 +87,10 @@ DeviceSetup chooseSetup(VkPhysicalDevice physicalDevice, uint32 apiVersion) {
 #ifdef VK_KHR_unified_image_layouts
     setup.unifiedLayouts = use(VK_KHR_UNIFIED_IMAGE_LAYOUTS_EXTENSION_NAME); // L1, P78
 #endif
+#ifdef VK_KHR_shader_untyped_pointers
+    // DXC's SPIR-V for RWByteAddressBuffer 64-bit atomics (P121); optional.
+    setup.untypedPointers = use(VK_KHR_SHADER_UNTYPED_POINTERS_EXTENSION_NAME);
+#endif
     if (EQUINE_VALIDATION) {
         setup.fault = use(VK_EXT_DEVICE_FAULT_EXTENSION_NAME); // P53 (2)
     }
@@ -120,6 +125,9 @@ struct FeatureChain {
 #ifdef VK_KHR_unified_image_layouts
         f.unifiedLayouts.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_UNIFIED_IMAGE_LAYOUTS_FEATURES_KHR;
 #endif
+#ifdef VK_KHR_shader_untyped_pointers
+        f.untypedPointers.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_SHADER_UNTYPED_POINTERS_FEATURES_KHR;
+#endif
         f.fault.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FAULT_FEATURES_EXT;
         f.mutableDescriptor.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_MUTABLE_DESCRIPTOR_TYPE_FEATURES_EXT;
         f.generatedCommands.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_DEVICE_GENERATED_COMMANDS_FEATURES_EXT;
@@ -140,6 +148,11 @@ struct FeatureChain {
 #ifdef VK_KHR_unified_image_layouts
         if (setup.unifiedLayouts) {
             chain.push_back(&f.unifiedLayouts);
+        }
+#endif
+#ifdef VK_KHR_shader_untyped_pointers
+        if (setup.untypedPointers) {
+            chain.push_back(&f.untypedPointers);
         }
 #endif
         if (setup.fault) {
@@ -175,6 +188,9 @@ DeviceFeatures queryDefaultFeatures(VkPhysicalDevice physicalDevice, const Devic
                     static_cast<void *>(&f.rayQuery),
 #ifdef VK_KHR_unified_image_layouts
                     static_cast<void *>(&f.unifiedLayouts),
+#endif
+#ifdef VK_KHR_shader_untyped_pointers
+                    static_cast<void *>(&f.untypedPointers),
 #endif
                     static_cast<void *>(&f.fault), static_cast<void *>(&f.mutableDescriptor),
                     static_cast<void *>(&f.generatedCommands)}) {
@@ -609,6 +625,11 @@ Device createDevice(const DeviceDesc &desc, const NativeDeviceAdditions &additio
     const bool int64 = chain.f.core.shaderInt64 == VK_TRUE;
     device.limits.int64BufferAtomics = int64 && chain.f.v12.shaderBufferInt64Atomics == VK_TRUE;
     device.limits.int64SharedAtomics = int64 && chain.f.v12.shaderSharedInt64Atomics == VK_TRUE;
+#ifdef VK_KHR_shader_untyped_pointers
+    state->untypedPointers = setup.untypedPointers && chain.f.untypedPointers.shaderUntypedPointers == VK_TRUE;
+#endif
+    // DXC reaches a RWByteAddressBuffer as 64-bit words through untyped pointers (P121).
+    device.limits.int64RawBufferAtomics = device.limits.int64BufferAtomics && state->untypedPointers;
     state->pipelineStatistics =
         VK_QUERY_PIPELINE_STATISTIC_INPUT_ASSEMBLY_VERTICES_BIT | VK_QUERY_PIPELINE_STATISTIC_INPUT_ASSEMBLY_PRIMITIVES_BIT |
         VK_QUERY_PIPELINE_STATISTIC_VERTEX_SHADER_INVOCATIONS_BIT | VK_QUERY_PIPELINE_STATISTIC_CLIPPING_INVOCATIONS_BIT |

@@ -203,6 +203,17 @@ CheckResult checkInt64Atomics(bool usesHeapAtomics, bool usesSharedAtomics, bool
     return {};
 }
 
+CheckResult checkUntypedPointers(bool usesUntypedPointers, bool hasUntypedPointers, std::string_view call,
+                                 std::string_view stage) {
+    if (usesUntypedPointers && !hasUntypedPointers) {
+        return std::format("{}: the {} shader uses SPIR-V untyped pointers (UntypedPointersKHR), which this GPU "
+                           "lacks (VK_KHR_shader_untyped_pointers); DXC emits them for 64-bit atomics on "
+                           "RWByteAddressBuffer, see DeviceLimits::int64RawBufferAtomics",
+                           call, stage);
+    }
+    return {};
+}
+
 CheckResult checkQueryNesting(QueryType beginning, uint32 openStatistics) {
     if (beginning == QueryType::eMeshPrimitives && openStatistics > 0) {
         return std::string("cmdBeginQuery: a mesh-primitives query begun inside an open statistics query counts "
