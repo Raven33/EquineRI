@@ -43,7 +43,8 @@ On Vulkan, a SPIR-V shader that declares the `UntypedPointersKHR` capability, as
 validation builds when the device lacks `shaderUntypedPointers`, that is when
 `int64RawBufferAtomics` is `false` on a device with `int64BufferAtomics`
 ([P121](../design-notes/decisions.md#p121)). AMD's Windows Vulkan driver lacks the extension; a
-`RWStructuredBuffer<uint64_t>` (`int64BufferAtomics`) works everywhere.
+`RWStructuredBuffer<uint64_t>` (`int64BufferAtomics`) works everywhere. Why Vulkan needs the extension, and the portable form:
+[64-bit atomics on RWByteAddressBuffer](../concepts/shaders.md#64-bit-atomics-on-rwbyteaddressbuffer).
 
 ## Signature
 

@@ -62,6 +62,19 @@ next to the output. Outputs are named after the file alone (`triangle_vert.hlsl`
 `triangle_vert.spv`), so two shaders with the same file name in different directories stop
 the configure with an error: give them different names.
 
+To compile with a DXC build instead of the release's compiler, for a fix that no release has
+yet, set `EQUINE_DXC_DIR` to the build's `bin` directory
+([P121](../design-notes/decisions.md#p121)):
+
+```text
+cmake --preset clangcl-debug -DEQUINE_DXC_DIR=C:/path/to/DirectXShaderCompiler/build/bin
+```
+
+RI copies that build's `dxc` and `dxcompiler` into `<build>/_deps/dxc-local/`, next to the
+release's DXIL signer, so the DXIL still loads on D3D12, and `equine_add_shaders` uses that copy.
+The option is empty by default. Shaders already compiled are not recompiled when you set it:
+delete `<build>/shaders/`.
+
 ## HLSL that works on both backends
 
 These HLSL features compile on both targets but behave differently, or fail on one, unless you follow these rules:
@@ -94,6 +107,59 @@ These HLSL features compile on both targets but behave differently, or fail on o
   (far). Build projection matrices for a 0-to-1 depth range (with GLM, define
   `GLM_FORCE_DEPTH_ZERO_TO_ONE`), not OpenGL's -1-to-1 range
   ([rendering](rendering.md#clip-space-points-up-on-both-backends)).
+
+## 64-bit atomics on RWByteAddressBuffer
+
+The `RWByteAddressBuffer` methods `InterlockedAdd64`, `InterlockedMin64`, `InterlockedMax64`,
+`InterlockedAnd64`, `InterlockedOr64`, `InterlockedXor64`, `InterlockedExchange64`,
+`InterlockedCompareExchange64` and `InterlockedCompareStore64` work on D3D12 wherever
+`DeviceLimits::int64BufferAtomics` is true. On Vulkan they need two things that 64-bit
+atomics on a `RWStructuredBuffer<uint64_t>` do not ([P121](../design-notes/decisions.md#p121)):
+
+- **A DXC with the fix.** The pinned DXC (1.9.2609) fails on most of these methods with
+  `method unimplemented`. Worse, it compiles the unsigned `InterlockedMin64` and
+  `InterlockedMax64` to a 32-bit atomic on the low half of the value, with no error. Until a
+  release has the fix, build DXC from the branch that has it and point `EQUINE_DXC_DIR` at it
+  ([above](#in-cmake)).
+- **Untyped pointers on the device.** `DeviceLimits::int64RawBufferAtomics` tells you whether
+  the GPU has them (Vulkan's `VK_KHR_shader_untyped_pointers`). NVIDIA's driver has them;
+  AMD's Windows driver (26.8.1) does not.
+
+### Why Vulkan needs untyped pointers
+
+DXC turns a `RWByteAddressBuffer` into a SPIR-V buffer holding an array of 32-bit integers, so
+every pointer into it points to a 32-bit integer. A 64-bit atomic needs a pointer to a 64-bit
+integer: the atomic instruction requires the type it points to to match the type of its value.
+On a CPU you would cast the pointer (`uint32_t *` to `uint64_t *`). Vulkan shaders cannot:
+SPIR-V for Vulkan uses *logical* addressing, which has no pointer casts.
+
+The `SPV_KHR_untyped_pointers` extension lifts that limit. An untyped access chain names the type
+it reads the memory as, so the fixed DXC reads the same buffer as an array of 64-bit integers
+(at the byte offset divided by 8) and gets a real 64-bit pointer. Such a shader declares the
+`UntypedPointersKHR` capability, and only runs on a device with the extension.
+
+The other ways to get a 64-bit pointer are worse:
+
+- **A second descriptor of the same buffer**, typed as 64-bit integers. Vulkan allows two
+  descriptors that alias one buffer, and every GPU supports it, but DXC would have to create and
+  track a second variable for each such buffer, through function calls and copies. It is the
+  possible later fallback for GPUs without untyped pointers.
+- **A buffer address** (`bufferDeviceAddress`): a `RWByteAddressBuffer` taken from the
+  descriptor heap has no address the shader can read.
+- **Two 32-bit atomics**: two separate operations are not one 64-bit atomic; another thread can
+  run between them.
+
+### The portable form
+
+A `RWStructuredBuffer<uint64_t>` already has 64-bit elements, so its pointers point to 64-bit
+integers and it needs neither the fixed DXC nor the extension. It works on every GPU where
+`int64BufferAtomics` is true, AMD's Vulkan driver included. Prefer it when the data can live in
+its own 64-bit buffer, and keep `RWByteAddressBuffer` for buffers that mix types:
+
+```hlsl
+RWStructuredBuffer<uint64_t> counters = ResourceDescriptorHeap[root.countersSlot];
+InterlockedAdd(counters[index], value); // 64-bit atomic, on both backends with the pinned DXC
+```
 
 ## Values passed to the pixel shader
 
@@ -158,6 +224,9 @@ report a readable **programmer error** when:
   `SV_StartVertexLocation` or `SV_StartInstanceLocation` back is accepted. One case is not
   caught: a shader compiled without the flags that reads both `SV_InstanceID` and
   `SV_StartInstanceLocation` (or the vertex pair) counts the offset twice;
+- on Vulkan, a shader uses untyped pointers (DXC's form of the `RWByteAddressBuffer` 64-bit
+  atomics, [above](#64-bit-atomics-on-rwbyteaddressbuffer)) on a device without
+  `VK_KHR_shader_untyped_pointers` (validation builds only, [P121](../design-notes/decisions.md#p121));
 - in `createGraphicsPipeline`, two stages declare different root data sizes.
 
 Root data larger than the device allows (`device.limits.maxRootDataSize`) is an **unsupported**
@@ -171,3 +240,4 @@ error ([Root data](root-data.md)).
 - [P67](../design-notes/decisions.md#p67): RI's own DXIL reader.
 - [P93](../design-notes/decisions.md#p93): the pinned DXC and `equine_add_shaders`.
 - [P94](../design-notes/decisions.md#p94): the sampler set rule.
+- [P121](../design-notes/decisions.md#p121): 64-bit atomics on `RWByteAddressBuffer`, and `EQUINE_DXC_DIR`.
