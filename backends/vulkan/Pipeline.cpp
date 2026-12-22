@@ -26,6 +26,7 @@
 
 #include <algorithm>
 #include <cstdint>
+#include <cstdio>
 #include <cstring>
 #include <span>
 #include <format>
@@ -473,32 +474,40 @@ std::vector<uint32> decoratePerPrimitiveInputs(Bytecode pixel, const std::vector
 
 // The SPIR-V without its request for maximal reconvergence (P127), for a GPU that lacks it:
 // the compile rule asks for it in every shader, and Vulkan refuses the request there.
-std::vector<uint32> withoutMaximalReconvergence(Bytecode bytecode) {
-    std::vector<uint32> words(bytecode.size() / sizeof(uint32));
-    std::memcpy(words.data(), bytecode.data(), words.size() * sizeof(uint32));
-    constexpr size_t kHeaderWords = 5;
-    std::vector<uint32> out(words.begin(), words.begin() + static_cast<std::ptrdiff_t>(std::min(kHeaderWords, words.size())));
-    for (size_t at = kHeaderWords; at < words.size();) {
-        const uint32 op = words[at] & 0xFFFFu;
-        const size_t count = std::max<size_t>(words[at] >> 16, 1);
-        const size_t end = std::min(at + count, words.size());
-        const bool mode = op == SpvOpExecutionMode && count >= 3 && words[at + 2] == SpvExecutionModeMaximallyReconvergesKHR;
-        const bool extension = op == SpvOpExtension &&
-                               std::string_view(reinterpret_cast<const char *>(&words[at + 1]), (end - at - 1) * sizeof(uint32))
-                                   .starts_with("SPV_KHR_maximal_reconvergence");
-        if (!mode && !extension) {
-            out.insert(out.end(), words.begin() + static_cast<std::ptrdiff_t>(at), words.begin() + static_cast<std::ptrdiff_t>(end));
+// `needed` says whether the shader has wave operations or group barriers, which rely on it.
+std::vector<uint32> withoutMaximalReconvergence(Bytecode bytecode, bool &needed) {
+    const std::span<const uint32> code = spirv::words(bytecode);
+    std::vector<uint32> out(code.begin(), code.begin() + static_cast<std::ptrdiff_t>(std::min(spirv::kHeaderWords, code.size())));
+    spirv::forEachInstruction(code, [&](uint32 op, std::span<const uint32> a, size_t at) {
+        needed |= op == SpvOpControlBarrier || (op >= SpvOpGroupNonUniformElect && op <= SpvOpGroupNonUniformQuadSwap);
+        if (op == SpvOpExecutionMode && a.size() >= 2 && a[1] == SpvExecutionModeMaximallyReconvergesKHR) {
+            return;
         }
-        at = end;
-    }
+        if (op == SpvOpExtension) {
+            const char *text = reinterpret_cast<const char *>(a.data());
+            if (std::string_view(text, strnlen(text, a.size() * 4)) == "SPV_KHR_maximal_reconvergence") {
+                return;
+            }
+        }
+        const std::span<const uint32> instruction = code.subspan(at, a.size() + 1);
+        out.insert(out.end(), instruction.begin(), instruction.end());
+    });
     return out;
 }
 
 VkShaderModule createModule(DeviceState &state, Bytecode bytecode) {
     std::vector<uint32> stripped;
     if (!state.maximalReconvergence) {
-        stripped = withoutMaximalReconvergence(bytecode);
+        bool needed = false;
+        stripped = withoutMaximalReconvergence(bytecode, needed);
         bytecode = std::as_bytes(std::span(stripped));
+#if EQUINE_VALIDATION
+        if (needed && !state.reconvergenceWarned.exchange(true)) {
+            std::fprintf(stderr, "[EquineRI] warning: this GPU has no VK_KHR_shader_maximal_reconvergence "
+                                 "(DeviceLimits::maximalReconvergence): shaders with wave operations or group barriers "
+                                 "after a branch or in a loop may misbehave (P127)\n");
+        }
+#endif
     }
     const VkShaderModuleCreateInfo moduleInfo{
         .sType = VK_STRUCTURE_TYPE_SHADER_MODULE_CREATE_INFO,

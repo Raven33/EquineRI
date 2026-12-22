@@ -25,6 +25,7 @@
 #include <volk.h>
 
 #include <array>
+#include <atomic>
 #include <bit>
 #include <map>
 #include <mutex>
@@ -89,6 +90,7 @@ struct DeviceState {
     bool untypedPointers = false; // shaderUntypedPointers (P121)
     bool barycentric = false;     // fragmentShaderBarycentric (P122)
     bool maximalReconvergence = false; // shaderMaximalReconvergence (P127)
+    std::atomic<bool> reconvergenceWarned = false; // one warning a device; pipelines are made on any thread
     bool derivativeQuads = false; // computeDerivativeGroupQuads (P123)
     bool derivativeLinear = false; // computeDerivativeGroupLinear (P123)
     // The statistics counters RI asks for (P71): geometry and tessellation
