@@ -28,7 +28,7 @@ struct MemoryAllocator {
         uint64 size = 0;
     };
     struct Block {
-        Memory memory;
+        Memory memory;            // size 0: trimmed, the entry waits for reuse
         std::vector<Range> free;  // sorted by offset
         uint64 highWater = 0;     // bytes below this were used at some point
     };
@@ -52,6 +52,9 @@ Allocation allocate(MemoryAllocator &allocator, MemoryKind kind, const MemoryReq
 // The range becomes free once `lastUse` is reached on the graphics queue
 // (a default point: at once).
 void release(MemoryAllocator &allocator, const Allocation &allocation, TimelinePoint lastUse = {});
+// Gives the blocks nothing is placed in back to the system; release() keeps
+// them for the next allocations.
+void trim(MemoryAllocator &allocator);
 
 // Conveniences: requirements, allocation and creation in one call.
 Buffer createBuffer(MemoryAllocator &allocator, MemoryKind kind, const BufferDesc &desc, Allocation &allocation);

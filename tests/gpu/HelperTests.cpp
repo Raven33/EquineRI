@@ -57,6 +57,25 @@ EQ_TEST(helpers, allocators) {
     RI::Helpers::release(allocator, c);
     RI::destroyBuffer(device, bufferB);
     RI::Helpers::release(allocator, b);
+
+    // trim() frees the empty blocks only, and their entries are reused.
+    RI::Helpers::Allocation big, small, next;
+    const auto place = [&](uint64 size, RI::Helpers::Allocation &at) {
+        return RI::Helpers::createBuffer(allocator, RI::MemoryKind::eGPU, {.size = size, .usage = RI::BufferUsage::eReadWrite}, at);
+    };
+    RI::Buffer bigBuffer = place(8 << 20, big); // a block of its own
+    RI::Buffer smallBuffer = place(1 << 20, small);
+    RI::destroyBuffer(device, bigBuffer);
+    RI::Helpers::release(allocator, big);
+    RI::Helpers::trim(allocator);
+    const auto &blocks = allocator.blocks[static_cast<uint32>(RI::MemoryKind::eGPU)];
+    EQ_CHECK(big.block != small.block && blocks[big.block].memory.size == 0 && blocks[small.block].memory.size != 0);
+    RI::Buffer nextBuffer = place(8 << 20, next);
+    EQ_CHECK(next.block == big.block && blocks.size() == 2 && !next.needsDiscard);
+    RI::destroyBuffer(device, nextBuffer);
+    RI::destroyBuffer(device, smallBuffer);
+    RI::Helpers::release(allocator, next);
+    RI::Helpers::release(allocator, small);
     RI::Helpers::destroyMemoryAllocator(allocator);
 
     RI::Helpers::SlotAllocator slots = RI::Helpers::createSlotAllocator(device.graphicsQueue, 4, 2);

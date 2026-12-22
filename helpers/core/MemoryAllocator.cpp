@@ -81,7 +81,9 @@ MemoryAllocator createMemoryAllocator(Device &device, uint64 blockSize) {
 void destroyMemoryAllocator(MemoryAllocator &allocator) {
     for (auto &blocks : allocator.blocks) {
         for (MemoryAllocator::Block &block : blocks) {
-            freeMemory(*allocator.device, block.memory);
+            if (block.memory.size != 0) {
+                freeMemory(*allocator.device, block.memory);
+            }
         }
     }
     allocator = {};
@@ -106,15 +108,32 @@ Allocation allocate(MemoryAllocator &allocator, MemoryKind kind, const MemoryReq
     const uint64 size = std::max(allocator.blockSize, alignUp(requirements.size, requirements.alignment));
     block.memory = allocateMemory(*allocator.device, kind, size);
     block.free.push_back({0, size});
-    blocks.push_back(block);
-    out.block = static_cast<uint32>(blocks.size() - 1);
-    tryPlace(blocks.back(), requirements, out);
+    // Allocations hold block indices, so a trimmed block's entry is reused, never erased.
+    auto entry = std::ranges::find_if(blocks, [](const MemoryAllocator::Block &b) { return b.memory.size == 0; });
+    if (entry == blocks.end()) {
+        entry = blocks.insert(blocks.end(), MemoryAllocator::Block{});
+    }
+    *entry = block;
+    out.block = static_cast<uint32>(entry - blocks.begin());
+    tryPlace(*entry, requirements, out);
     return out;
 }
 
 void release(MemoryAllocator &allocator, const Allocation &allocation, TimelinePoint lastUse) {
     allocator.pending.push_back({allocation, lastUse});
     collect(allocator);
+}
+
+void trim(MemoryAllocator &allocator) {
+    collect(allocator);
+    for (auto &blocks : allocator.blocks) {
+        for (MemoryAllocator::Block &block : blocks) {
+            if (block.memory.size != 0 && block.free.size() == 1 && block.free.front().size == block.memory.size) {
+                freeMemory(*allocator.device, block.memory);
+                block = {};
+            }
+        }
+    }
 }
 
 Buffer createBuffer(MemoryAllocator &allocator, MemoryKind kind, const BufferDesc &desc, Allocation &allocation) {

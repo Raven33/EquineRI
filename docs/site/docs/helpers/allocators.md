@@ -27,6 +27,10 @@ allocator reuses it until that point is reached on the queue
 the `lastUse` parameter defaults to `{}` (timeline point `0`, which is always reached),
 freeing the range immediately.
 
+Released ranges stay in their blocks for the next allocations. `trim(allocator)` gives the
+blocks left empty back to the system, for example between two scenes that must not both fit in
+GPU memory.
+
 `MemoryAllocator` creates blocks without passing `MemoryRequirements`, so each block uses
 the default native memory type for its `MemoryKind`. If a resource's `MemoryRequirements`
 exclude that default type (for example, on Vulkan, drivers such as RADV may allow resources

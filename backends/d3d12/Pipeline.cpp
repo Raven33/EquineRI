@@ -709,7 +709,7 @@ void cmdSetWorkGraph(CommandList &cmd, const WorkGraph &graph) {
     [[maybe_unused]] DeviceState &state = *cmd.internal.device;
     EQ_DX_CHECK_ALIVE(&state, graph.internal.id, "work graph");
     EQ_VALIDATE(Validation::checkHeapSetBeforePipeline(cmd.internal.heapSet));
-    if (graph.internal.backingSize == 0) {
+    if (graph.internal.backingSize == 0 && graph.backing.minSize > 0) {
         reportError(ErrorCategory::eProgrammerError, "cmdSetWorkGraph: the graph has no memory (bindWorkGraphMemory)");
     }
     ID3D12GraphicsCommandList10 *l = list10(cmd);
