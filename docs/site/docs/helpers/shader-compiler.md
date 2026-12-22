@@ -16,11 +16,18 @@ same rule compiles the shaders for RI's tests at build time.
   target `profile` (such as `cs_6_6`, `vs_6_6`, or `lib_6_8`), `entry` (defaulting to
   `"main"`, omitted for `lib_` profiles; on Vulkan another entry is renamed `main` in the
   SPIR-V, the name pipelines look up), `name` for diagnostic messages (defaulting to
-  `"shader.hlsl"`), `includeDirectories`, and `defines` (`NAME` or `NAME=VALUE`). RI's
+  `"shader.hlsl"`), `includeDirectories`, `defines` (`NAME` or `NAME=VALUE`), and `arguments` (more DXC
+  arguments, passed after RI's own). RI's
   shader include directory (which provides `<equine/root.hlsli>`) is always added to the
   include search path.
 - `compileShader` returns a `CompiledShader` with `bytecode` (empty if compilation fails)
   and `messages` (DXC's warnings and errors, or `"DXC could not run"` if DXC fails to start).
+- `linkShaders(compiler, link)` links DXIL libraries (`lib_6_x` bytecode from `compileShader`)
+  into one shader of `profile` with the entry point `entry`
+  ([P125](../design-notes/decisions.md#p125)): one library declares a function that another
+  defines and exports. Pass `-exports <name;name>` in `arguments` to keep only the functions
+  a link needs. D3D12 only: DXC has no SPIR-V linker, so on Vulkan it returns no bytecode and
+  a message; compile the sources as one unit there.
 
 Each `ShaderCompiler` is not thread-safe and must be used by only one thread at a time. To
 compile shaders in parallel, create one `ShaderCompiler` per thread; you can then also create

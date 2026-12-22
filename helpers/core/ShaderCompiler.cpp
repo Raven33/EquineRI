@@ -1,4 +1,4 @@
-// Implements ShaderCompiler.hpp (P29, P41): loads the DXC library at run time
+// Implements ShaderCompiler.hpp (P29, P41, P125): loads the DXC library at run time
 // and compiles with RI's rule for the backend the helper is built against
 // (the arguments of equine_add_shaders in cmake/EquineDXC.cmake).
 
@@ -41,6 +41,12 @@ void releaseCom(void *&object) {
         static_cast<T *>(object)->Release();
         object = nullptr;
     }
+}
+
+template <typename Blob>
+void copyBytes(Blob *blob, std::vector<std::byte> &out) {
+    const auto *bytes = static_cast<const std::byte *>(blob->GetBufferPointer());
+    out.assign(bytes, bytes + blob->GetBufferSize());
 }
 
 } // namespace
@@ -101,6 +107,9 @@ CompiledShader compileShader(ShaderCompiler &compiler, const ShaderSource &sourc
         args.push_back(L"-fspv-entrypoint-name=main");
     }
 #endif
+    for (const std::string &argument : source.arguments) {
+        args.push_back(wide(argument));
+    }
     std::vector<LPCWSTR> pointers;
     for (const std::wstring &arg : args) {
         pointers.push_back(arg.c_str());
@@ -124,11 +133,74 @@ CompiledShader compileShader(ShaderCompiler &compiler, const ShaderSource &sourc
     IDxcBlob *object = nullptr;
     if (SUCCEEDED(status) && SUCCEEDED(result->GetOutput(DXC_OUT_OBJECT, IID_PPV_ARGS(&object), nullptr)) &&
         object != nullptr) {
-        const auto *bytes = static_cast<const std::byte *>(object->GetBufferPointer());
-        out.bytecode.assign(bytes, bytes + object->GetBufferSize());
+        copyBytes(object, out.bytecode);
         object->Release();
     }
     result->Release();
+    return out;
+}
+
+CompiledShader linkShaders([[maybe_unused]] ShaderCompiler &compiler, [[maybe_unused]] const ShaderLink &link) {
+    CompiledShader out;
+#if EQUINE_BACKEND_VULKAN
+    out.messages = "Helpers::linkShaders: DXC links DXIL libraries only, not SPIR-V";
+#else
+    // A linker keeps every library registered with it, so each link has its own.
+    const auto create =
+        reinterpret_cast<DxcCreateInstanceProc>(symbol(compiler.internal.library, "DxcCreateInstance"));
+    IDxcLinker *linker = nullptr;
+    if (FAILED(create(CLSID_DxcLinker, IID_PPV_ARGS(&linker)))) {
+        out.messages = "DXC could not create its linker";
+        return out;
+    }
+    auto *utils = static_cast<IDxcUtils *>(compiler.internal.utils);
+    std::vector<std::wstring> names;
+    for (size_t i = 0; i < link.libraries.size(); ++i) {
+        names.push_back(std::format(L"library{}", i));
+    }
+    std::vector<LPCWSTR> pointers;
+    std::vector<IDxcBlobEncoding *> blobs; // read by Link, so released after it
+    bool registered = true;
+    for (size_t i = 0; i < link.libraries.size() && registered; ++i) {
+        IDxcBlobEncoding *blob = nullptr;
+        registered = SUCCEEDED(utils->CreateBlobFromPinned(link.libraries[i].data(),
+                                                           static_cast<UINT32>(link.libraries[i].size()), DXC_CP_ACP,
+                                                           &blob));
+        if (registered) {
+            blobs.push_back(blob);
+            registered = SUCCEEDED(linker->RegisterLibrary(names[i].c_str(), blob));
+            pointers.push_back(names[i].c_str());
+        }
+    }
+    IDxcOperationResult *result = nullptr;
+    if (!registered) {
+        out.messages = "DXC could not read a library to link";
+    } else if (FAILED(linker->Link(wide(link.entry).c_str(), wide(link.profile).c_str(), pointers.data(),
+                                   static_cast<UINT32>(pointers.size()), nullptr, 0, &result))) {
+        out.messages = "DXC could not link";
+    } else {
+        IDxcBlobEncoding *errors = nullptr;
+        if (SUCCEEDED(result->GetErrorBuffer(&errors)) && errors != nullptr) {
+            const std::string_view text(static_cast<const char *>(errors->GetBufferPointer()), errors->GetBufferSize());
+            out.messages = text.substr(0, text.find('\0'));
+            errors->Release();
+        }
+        HRESULT status = E_FAIL;
+        result->GetStatus(&status);
+        IDxcBlob *object = nullptr;
+        if (SUCCEEDED(status) && SUCCEEDED(result->GetResult(&object)) && object != nullptr) {
+            copyBytes(object, out.bytecode);
+            object->Release();
+        } else if (out.messages.empty()) {
+            out.messages = "DXC could not link, without a message";
+        }
+        result->Release();
+    }
+    linker->Release();
+    for (IDxcBlobEncoding *blob : blobs) {
+        blob->Release();
+    }
+#endif
     return out;
 }
 

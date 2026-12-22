@@ -161,6 +161,7 @@ set(EQUINE_GPU_SHARED_TEST_NAMES
     helpers.transfers
     helpers.frame_ring_and_profiler
     helpers.shader_compiler
+    helpers.shader_link
     helpers.group_grid
     compute.clear_large_buffer
     compute.write_small_data

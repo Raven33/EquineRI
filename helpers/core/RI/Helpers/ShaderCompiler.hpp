@@ -8,6 +8,7 @@
 #include <RI/Abi.hpp>
 #include <RI/RI.hpp>
 
+#include <span>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -37,6 +38,7 @@ struct ShaderSource {
     std::string_view name = "shader.hlsl"; // for messages
     std::vector<std::string> includeDirectories; // RI's <equine/root.hlsli> is always found
     std::vector<std::string> defines;            // NAME or NAME=VALUE
+    std::vector<std::string> arguments;          // more DXC arguments, after RI's rule (P125)
 };
 
 struct CompiledShader {
@@ -45,5 +47,16 @@ struct CompiledShader {
 };
 
 CompiledShader compileShader(ShaderCompiler &compiler, const ShaderSource &source);
+
+struct ShaderLink {
+    std::vector<std::span<const std::byte>> libraries; // lib_6_x bytecode from compileShader
+    std::string_view profile;                          // of the linked shader, e.g. cs_6_6
+    std::string_view entry = "main";
+};
+
+// Links DXIL libraries into one shader (P125): a library declares a function
+// another one defines and exports. D3D12 only: DXC has no SPIR-V linker, so on
+// Vulkan it fails with a message; compile the sources as one unit there.
+CompiledShader linkShaders(ShaderCompiler &compiler, const ShaderLink &link);
 
 } // namespace RI::Helpers

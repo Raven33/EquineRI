@@ -194,6 +194,84 @@ void Tripled(uint3 id : SV_DispatchThreadID) {
     RI::destroyDevice(device);
 }
 
+// DXIL libraries linked into a compute shader (P125): the worker declares a
+// function that the second library exports. Vulkan has no link and says so.
+EQ_TEST(helpers, shader_link) {
+    RI::Device device = createTestDevice();
+    RI::Helpers::ShaderCompiler compiler = RI::Helpers::createShaderCompiler();
+#if EQUINE_BACKEND_VULKAN
+    const RI::Helpers::CompiledShader linked = RI::Helpers::linkShaders(compiler, {.libraries = {}, .profile = "cs_6_6"});
+    EQ_CHECK(linked.bytecode.empty() && !linked.messages.empty());
+#else
+    const char *workerCode = R"(#include <equine/root.hlsli>
+struct Root { uint slot; uint value; };
+EQ_ROOT_DATA(Root, root);
+uint scaled(uint value, uint thread);
+[shader("compute")]
+[numthreads(64, 1, 1)]
+void Worker(uint3 id : SV_DispatchThreadID) {
+    RWByteAddressBuffer output = ResourceDescriptorHeap[root.slot];
+    output.Store(id.x * 4, scaled(root.value, id.x));
+})";
+    const char *libraryCode = R"(export uint scaled(uint value, uint thread) { return value * 3 + thread; }
+export uint unused(uint value) { return value; })";
+    const RI::Helpers::CompiledShader worker = RI::Helpers::compileShader(
+        compiler, {.code = workerCode, .profile = "lib_6_6", .arguments = {"-exports", "Worker"}});
+    const RI::Helpers::CompiledShader library = RI::Helpers::compileShader(
+        compiler, {.code = libraryCode, .profile = "lib_6_6", .arguments = {"-exports", "scaled"}});
+    EQ_CHECK(!worker.bytecode.empty() && !library.bytecode.empty());
+    const RI::Helpers::CompiledShader linked = RI::Helpers::linkShaders(
+        compiler, {.libraries = {worker.bytecode, library.bytecode}, .profile = "cs_6_6", .entry = "Worker"});
+    EQ_CHECK(!linked.bytecode.empty());
+    const RI::Helpers::CompiledShader missing =
+        RI::Helpers::linkShaders(compiler, {.libraries = {worker.bytecode}, .profile = "cs_6_6", .entry = "Worker"});
+    EQ_CHECK(missing.bytecode.empty() && !missing.messages.empty());
+
+    constexpr uint32 kThreads = 64;
+    const RI::BufferDesc desc{.size = kThreads * sizeof(uint32),
+                              .usage = RI::BufferUsage::eReadWrite | RI::BufferUsage::eCopySrc};
+    const RI::MemoryRequirements req = RI::bufferRequirements(device, desc);
+    RI::Memory gpuMemory = RI::allocateMemory(device, RI::MemoryKind::eGPU, req.size);
+    RI::Memory readbackMemory = RI::allocateMemory(device, RI::MemoryKind::eReadback, 1 << 16);
+    RI::Buffer values = RI::createBuffer(device, gpuMemory, 0, desc);
+    RI::Buffer result =
+        RI::createBuffer(device, readbackMemory, 0, {.size = desc.size, .usage = RI::BufferUsage::eCopyDst});
+    RI::DescriptorHeap heap = RI::createDescriptorHeap(device, {.resourceCount = 4});
+    RI::writeDescriptors(device, heap, {{.slot = 1, .descriptor = RI::ReadWriteView{.buffer = values}}});
+    RI::Pipeline pipeline = RI::createComputePipeline(device, {.shader = linked.bytecode});
+    EQ_CHECK(pipeline.rootDataSize == 8);
+
+    struct Root {
+        uint32 slot;
+        uint32 value;
+    };
+    RI::CommandList cmd = RI::createCommandList(device);
+    RI::cmdBegin(cmd);
+    RI::cmdSetHeap(cmd, heap);
+    RI::cmdSetPipeline(cmd, pipeline);
+    RI::Helpers::cmdSetRootData(cmd, Root{1, 7});
+    RI::cmdDispatch(cmd, 1, 1, 1);
+    RI::cmdBarrier(cmd, RI::Stage::eCompute, RI::Stage::eCopy);
+    RI::cmdCopyBuffer(cmd, values, 0, result, 0, desc.size);
+    RI::cmdEnd(cmd);
+    RI::wait(device.graphicsQueue, RI::submit(device.graphicsQueue, cmd));
+    const auto *out = static_cast<const uint32 *>(result.mapped);
+    for (uint32 i = 0; i < kThreads; ++i) {
+        EQ_CHECK(out[i] == 21 + i);
+    }
+
+    RI::destroyCommandList(device, cmd);
+    RI::destroyPipeline(device, pipeline);
+    RI::destroyDescriptorHeap(device, heap);
+    RI::destroyBuffer(device, result);
+    RI::destroyBuffer(device, values);
+    RI::freeMemory(device, readbackMemory);
+    RI::freeMemory(device, gpuMemory);
+#endif
+    RI::Helpers::destroyShaderCompiler(compiler);
+    RI::destroyDevice(device);
+}
+
 // Group grids (P106): counts above kMaxGroupsPerDimension fold into rows, and
 // eqLinearGroup numbers every group once.
 EQ_TEST(helpers, group_grid) {
