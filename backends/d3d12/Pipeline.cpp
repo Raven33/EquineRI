@@ -131,12 +131,12 @@ std::vector<Validation::StageValue> stageValues(const std::vector<Reflection::Dx
     return values;
 }
 
-// The outputs of the stage before the pixel shader. Per-primitive mesh
-// outputs are numbered apart from the pixel shader's registers, so only their
-// semantic is matched; a domain shader's PSG1 part holds its patch-constant
+// The outputs of the stage before the pixel shader. D3D12 links a mesh
+// pipeline by semantic, so the registers of its outputs, per vertex and per
+// primitive, are not compared; a domain shader's PSG1 part holds its patch-constant
 // inputs instead, and is left out.
 std::vector<Validation::StageValue> stageOutputs(const Reflection::DxilInfo &producer, bool mesh) {
-    std::vector<Validation::StageValue> values = stageValues(producer.outputs, true);
+    std::vector<Validation::StageValue> values = stageValues(producer.outputs, !mesh);
     if (mesh) {
         for (Validation::StageValue &value : stageValues(producer.primitiveOutputs, false)) {
             values.push_back(std::move(value));
