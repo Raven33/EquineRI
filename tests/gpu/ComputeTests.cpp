@@ -330,6 +330,65 @@ EQ_TEST(compute, derivatives) {
     RI::destroyDevice(device);
 }
 
+// HLSL % on int is C's remainder, the sign of the dividend, for negative
+// operands too (P124): signed_remainder.hlsl stores a % b for a and b in
+// [-6, 6]. Skipped where Vulkan leaves it undefined (no maintenance8).
+EQ_TEST(compute, signed_remainder) {
+    RI::Device device = createTestDevice();
+    if (!device.limits.signedRemainder) {
+        std::printf("signed %% undefined for negative operands (signedRemainder): skipped\n");
+        RI::destroyDevice(device);
+        return;
+    }
+    constexpr uint32 kThreads = 13 * 13;
+    const RI::BufferDesc desc{.size = kThreads * sizeof(int32),
+                              .usage = RI::BufferUsage::eReadWrite | RI::BufferUsage::eCopySrc};
+    const RI::MemoryRequirements req = RI::bufferRequirements(device, desc);
+    RI::Memory gpuMemory = RI::allocateMemory(device, RI::MemoryKind::eGPU, req.size);
+    RI::Memory readbackMemory = RI::allocateMemory(device, RI::MemoryKind::eReadback, 1 << 16);
+    RI::Buffer values = RI::createBuffer(device, gpuMemory, 0, desc);
+    RI::Buffer result =
+        RI::createBuffer(device, readbackMemory, 0, {.size = desc.size, .usage = RI::BufferUsage::eCopyDst});
+    RI::DescriptorHeap heap = RI::createDescriptorHeap(device, {.resourceCount = 4});
+    RI::writeDescriptors(device, heap, {{.slot = 1, .descriptor = RI::ReadWriteView{.buffer = values}}});
+    const std::vector<std::byte> bytecode = loadShader("signed_remainder");
+    RI::Pipeline pipeline = RI::createComputePipeline(device, {.shader = bytecode});
+
+    RI::CommandList cmd = RI::createCommandList(device);
+    RI::cmdBegin(cmd);
+    RI::cmdSetHeap(cmd, heap);
+    RI::cmdSetPipeline(cmd, pipeline);
+    RI::Helpers::cmdSetRootData(cmd, uint32{1});
+    RI::cmdDispatch(cmd, 1, 1, 1);
+    RI::cmdBarrier(cmd, RI::Stage::eCompute, RI::Stage::eCopy);
+    RI::cmdCopyBuffer(cmd, values, 0, result, 0, desc.size);
+    RI::cmdEnd(cmd);
+    RI::wait(device.graphicsQueue, RI::submit(device.graphicsQueue, cmd));
+
+    const auto *out = static_cast<const int32 *>(result.mapped);
+    uint32 wrong = 0;
+    for (int32 y = 0; y < 13; ++y) {
+        for (int32 x = 0; x < 13; ++x) {
+            const int32 a = x - 6;
+            const int32 b = y - 6;
+            wrong += out[y * 13 + x] != (b == 0 ? 0 : a % b) ? 1u : 0u;
+        }
+    }
+    if (wrong != 0) {
+        std::printf("%u of %u remainders wrong\n", wrong, kThreads);
+    }
+    EQ_CHECK(wrong == 0);
+
+    RI::destroyCommandList(device, cmd);
+    RI::destroyPipeline(device, pipeline);
+    RI::destroyDescriptorHeap(device, heap);
+    RI::destroyBuffer(device, result);
+    RI::destroyBuffer(device, values);
+    RI::freeMemory(device, readbackMemory);
+    RI::freeMemory(device, gpuMemory);
+    RI::destroyDevice(device);
+}
+
 
 // 64-bit atomics on a RWByteAddressBuffer, a raw view (P121): every
 // Interlocked*64 method of atomic64_raw.hlsl, on values above 2^32. Skipped

@@ -100,6 +100,21 @@ struct DeviceFeatures {
 #endif
     VkPhysicalDeviceFragmentShaderBarycentricFeaturesKHR barycentric{}; // SV_Barycentrics (P122)
     VkPhysicalDeviceComputeShaderDerivativesFeaturesKHR computeDerivatives{}; // derivatives in compute (P123)
+    // VK_KHR_maintenance5 to 11, each enabled when the GPU has it (P124); 5 and 6 only
+    // before Vulkan 1.4, which has them in v14. maintenance8 makes HLSL % on int signed.
+    VkPhysicalDeviceMaintenance5FeaturesKHR maintenance5{};
+    VkPhysicalDeviceMaintenance6FeaturesKHR maintenance6{};
+    VkPhysicalDeviceMaintenance7FeaturesKHR maintenance7{};
+    VkPhysicalDeviceMaintenance8FeaturesKHR maintenance8{};
+#ifdef VK_KHR_maintenance9
+    VkPhysicalDeviceMaintenance9FeaturesKHR maintenance9{};
+#endif
+#ifdef VK_KHR_maintenance10
+    VkPhysicalDeviceMaintenance10FeaturesKHR maintenance10{};
+#endif
+#ifdef VK_KHR_maintenance11
+    VkPhysicalDeviceMaintenance11FeaturesKHR maintenance11{};
+#endif
     VkPhysicalDeviceFaultFeaturesEXT fault{};
     VkPhysicalDeviceMutableDescriptorTypeFeaturesEXT mutableDescriptor{}; // descriptor heaps (P94)
     VkPhysicalDeviceDeviceGeneratedCommandsFeaturesEXT generatedCommands{}; // indirect Level 2 (P48)

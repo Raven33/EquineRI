@@ -53,6 +53,14 @@ struct DeviceSetup {
     bool untypedPointers = false;         // VK_KHR_shader_untyped_pointers (P121)
     bool barycentric = false;             // VK_KHR_fragment_shader_barycentric (P122)
     bool computeDerivatives = false;      // VK_KHR_compute_shader_derivatives (P123)
+    // VK_KHR_maintenance5 to 11 (P124); 5 and 6 only before Vulkan 1.4
+    bool maintenance5 = false;
+    bool maintenance6 = false;
+    bool maintenance7 = false;
+    bool maintenance8 = false;
+    bool maintenance9 = false;
+    bool maintenance10 = false;
+    bool maintenance11 = false;
 };
 
 // RI's extensions (P60 (2)), each enabled when the GPU has it.
@@ -95,6 +103,23 @@ DeviceSetup chooseSetup(VkPhysicalDevice physicalDevice, uint32 apiVersion) {
 #endif
     setup.barycentric = use(VK_KHR_FRAGMENT_SHADER_BARYCENTRIC_EXTENSION_NAME); // SV_Barycentrics (P122); optional
     setup.computeDerivatives = use(VK_KHR_COMPUTE_SHADER_DERIVATIVES_EXTENSION_NAME); // P123; optional
+    // Every maintenance extension the GPU has (P124): they fix and clarify the spec, and
+    // maintenance8 makes OpSRem/OpSMod, HLSL % on int, defined for negative operands.
+    if (!setup.v14) { // core in Vulkan 1.4
+        setup.maintenance5 = use(VK_KHR_MAINTENANCE_5_EXTENSION_NAME);
+        setup.maintenance6 = use(VK_KHR_MAINTENANCE_6_EXTENSION_NAME);
+    }
+    setup.maintenance7 = use(VK_KHR_MAINTENANCE_7_EXTENSION_NAME);
+    setup.maintenance8 = use(VK_KHR_MAINTENANCE_8_EXTENSION_NAME);
+#ifdef VK_KHR_maintenance9
+    setup.maintenance9 = use(VK_KHR_MAINTENANCE_9_EXTENSION_NAME);
+#endif
+#ifdef VK_KHR_maintenance10
+    setup.maintenance10 = use(VK_KHR_MAINTENANCE_10_EXTENSION_NAME);
+#endif
+#ifdef VK_KHR_maintenance11
+    setup.maintenance11 = use(VK_KHR_MAINTENANCE_11_EXTENSION_NAME);
+#endif
     if (EQUINE_VALIDATION) {
         setup.fault = use(VK_EXT_DEVICE_FAULT_EXTENSION_NAME); // P53 (2)
     }
@@ -134,6 +159,19 @@ struct FeatureChain {
 #endif
         f.barycentric.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FRAGMENT_SHADER_BARYCENTRIC_FEATURES_KHR;
         f.computeDerivatives.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_COMPUTE_SHADER_DERIVATIVES_FEATURES_KHR;
+        f.maintenance5.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_MAINTENANCE_5_FEATURES_KHR;
+        f.maintenance6.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_MAINTENANCE_6_FEATURES_KHR;
+        f.maintenance7.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_MAINTENANCE_7_FEATURES_KHR;
+        f.maintenance8.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_MAINTENANCE_8_FEATURES_KHR;
+#ifdef VK_KHR_maintenance9
+        f.maintenance9.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_MAINTENANCE_9_FEATURES_KHR;
+#endif
+#ifdef VK_KHR_maintenance10
+        f.maintenance10.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_MAINTENANCE_10_FEATURES_KHR;
+#endif
+#ifdef VK_KHR_maintenance11
+        f.maintenance11.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_MAINTENANCE_11_FEATURES_KHR;
+#endif
         f.fault.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FAULT_FEATURES_EXT;
         f.mutableDescriptor.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_MUTABLE_DESCRIPTOR_TYPE_FEATURES_EXT;
         f.generatedCommands.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_DEVICE_GENERATED_COMMANDS_FEATURES_EXT;
@@ -167,6 +205,33 @@ struct FeatureChain {
         if (setup.computeDerivatives) {
             chain.push_back(&f.computeDerivatives);
         }
+        if (setup.maintenance5) {
+            chain.push_back(&f.maintenance5);
+        }
+        if (setup.maintenance6) {
+            chain.push_back(&f.maintenance6);
+        }
+        if (setup.maintenance7) {
+            chain.push_back(&f.maintenance7);
+        }
+        if (setup.maintenance8) {
+            chain.push_back(&f.maintenance8);
+        }
+#ifdef VK_KHR_maintenance9
+        if (setup.maintenance9) {
+            chain.push_back(&f.maintenance9);
+        }
+#endif
+#ifdef VK_KHR_maintenance10
+        if (setup.maintenance10) {
+            chain.push_back(&f.maintenance10);
+        }
+#endif
+#ifdef VK_KHR_maintenance11
+        if (setup.maintenance11) {
+            chain.push_back(&f.maintenance11);
+        }
+#endif
         if (setup.fault) {
             chain.push_back(&f.fault);
         }
@@ -205,6 +270,19 @@ DeviceFeatures queryDefaultFeatures(VkPhysicalDevice physicalDevice, const Devic
                     static_cast<void *>(&f.untypedPointers),
 #endif
                     static_cast<void *>(&f.barycentric), static_cast<void *>(&f.computeDerivatives),
+                    static_cast<void *>(&f.maintenance5),
+                    static_cast<void *>(&f.maintenance6),
+                    static_cast<void *>(&f.maintenance7),
+                    static_cast<void *>(&f.maintenance8),
+#ifdef VK_KHR_maintenance9
+                    static_cast<void *>(&f.maintenance9),
+#endif
+#ifdef VK_KHR_maintenance10
+                    static_cast<void *>(&f.maintenance10),
+#endif
+#ifdef VK_KHR_maintenance11
+                    static_cast<void *>(&f.maintenance11),
+#endif
                     static_cast<void *>(&f.fault),
                     static_cast<void *>(&f.mutableDescriptor),
                     static_cast<void *>(&f.generatedCommands)}) {
@@ -650,6 +728,9 @@ Device createDevice(const DeviceDesc &desc, const NativeDeviceAdditions &additio
     state->derivativeLinear = setup.computeDerivatives && chain.f.computeDerivatives.computeDerivativeGroupLinear == VK_TRUE;
     // DXC picks quads or linear from the group size, so a shader may need either.
     device.limits.computeDerivatives = state->derivativeQuads && state->derivativeLinear;
+    // Without maintenance8, Vulkan leaves OpSRem and OpSMod undefined for negative operands, and NVIDIA
+    // computes them unsigned; DXC compiles HLSL % on int to OpSRem (P124).
+    device.limits.signedRemainder = setup.maintenance8 && chain.f.maintenance8.maintenance8 == VK_TRUE;
     state->pipelineStatistics =
         VK_QUERY_PIPELINE_STATISTIC_INPUT_ASSEMBLY_VERTICES_BIT | VK_QUERY_PIPELINE_STATISTIC_INPUT_ASSEMBLY_PRIMITIVES_BIT |
         VK_QUERY_PIPELINE_STATISTIC_VERTEX_SHADER_INVOCATIONS_BIT | VK_QUERY_PIPELINE_STATISTIC_CLIPPING_INVOCATIONS_BIT |
