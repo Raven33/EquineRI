@@ -74,6 +74,7 @@ struct DeviceLimits {
     bool barycentrics = false;                        // SV_Barycentrics in pixel shaders (P122)
     bool computeDerivatives = false;                  // ddx, ddy and implicit-LOD sampling in compute shaders (P123)
     bool signedRemainder = false;                     // % on int is C's remainder for negative operands too (P124)
+    bool maximalReconvergence = false;                // lanes rejoin after a branch as the source shows (P127)
     uint32 accelerationStructureScratchAlignment = 0; // scratch buffer offsets (P49)
     // Depth and stencil resolve modes (P76): resolveModeBit(mode) per mode.
     uint32 depthResolveModes = 0;

@@ -61,6 +61,7 @@ struct DeviceSetup {
     bool maintenance9 = false;
     bool maintenance10 = false;
     bool maintenance11 = false;
+    bool maximalReconvergence = false;
 };
 
 // RI's extensions (P60 (2)), each enabled when the GPU has it.
@@ -120,6 +121,9 @@ DeviceSetup chooseSetup(VkPhysicalDevice physicalDevice, uint32 apiVersion) {
 #ifdef VK_KHR_maintenance11
     setup.maintenance11 = use(VK_KHR_MAINTENANCE_11_EXTENSION_NAME);
 #endif
+    // Lanes rejoin where the HLSL source has them rejoin, for wave operations and barriers
+    // after a branch or in a loop (P127); the compile helper asks for it in every shader.
+    setup.maximalReconvergence = use(VK_KHR_SHADER_MAXIMAL_RECONVERGENCE_EXTENSION_NAME);
     if (EQUINE_VALIDATION) {
         setup.fault = use(VK_EXT_DEVICE_FAULT_EXTENSION_NAME); // P53 (2)
     }
@@ -172,6 +176,7 @@ struct FeatureChain {
 #ifdef VK_KHR_maintenance11
         f.maintenance11.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_MAINTENANCE_11_FEATURES_KHR;
 #endif
+        f.maximalReconvergence.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_SHADER_MAXIMAL_RECONVERGENCE_FEATURES_KHR;
         f.fault.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FAULT_FEATURES_EXT;
         f.mutableDescriptor.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_MUTABLE_DESCRIPTOR_TYPE_FEATURES_EXT;
         f.generatedCommands.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_DEVICE_GENERATED_COMMANDS_FEATURES_EXT;
@@ -232,6 +237,9 @@ struct FeatureChain {
             chain.push_back(&f.maintenance11);
         }
 #endif
+        if (setup.maximalReconvergence) {
+            chain.push_back(&f.maximalReconvergence);
+        }
         if (setup.fault) {
             chain.push_back(&f.fault);
         }
@@ -283,6 +291,7 @@ DeviceFeatures queryDefaultFeatures(VkPhysicalDevice physicalDevice, const Devic
 #ifdef VK_KHR_maintenance11
                     static_cast<void *>(&f.maintenance11),
 #endif
+                    static_cast<void *>(&f.maximalReconvergence),
                     static_cast<void *>(&f.fault),
                     static_cast<void *>(&f.mutableDescriptor),
                     static_cast<void *>(&f.generatedCommands)}) {
@@ -731,6 +740,9 @@ Device createDevice(const DeviceDesc &desc, const NativeDeviceAdditions &additio
     // Without maintenance8, Vulkan leaves OpSRem and OpSMod undefined for negative operands, and NVIDIA
     // computes them unsigned; DXC compiles HLSL % on int to OpSRem (P124).
     device.limits.signedRemainder = setup.maintenance8 && chain.f.maintenance8.maintenance8 == VK_TRUE;
+    device.limits.maximalReconvergence =
+        setup.maximalReconvergence && chain.f.maximalReconvergence.shaderMaximalReconvergence == VK_TRUE;
+    state->maximalReconvergence = device.limits.maximalReconvergence;
     state->pipelineStatistics =
         VK_QUERY_PIPELINE_STATISTIC_INPUT_ASSEMBLY_VERTICES_BIT | VK_QUERY_PIPELINE_STATISTIC_INPUT_ASSEMBLY_PRIMITIVES_BIT |
         VK_QUERY_PIPELINE_STATISTIC_VERTEX_SHADER_INVOCATIONS_BIT | VK_QUERY_PIPELINE_STATISTIC_CLIPPING_INVOCATIONS_BIT |

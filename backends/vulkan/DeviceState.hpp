@@ -88,6 +88,7 @@ struct DeviceState {
     bool samplerMinMax = false;  // samplerFilterMinmax
     bool untypedPointers = false; // shaderUntypedPointers (P121)
     bool barycentric = false;     // fragmentShaderBarycentric (P122)
+    bool maximalReconvergence = false; // shaderMaximalReconvergence (P127)
     bool derivativeQuads = false; // computeDerivativeGroupQuads (P123)
     bool derivativeLinear = false; // computeDerivativeGroupLinear (P123)
     // The statistics counters RI asks for (P71): geometry and tessellation

@@ -171,9 +171,10 @@ function(equine_add_shaders target)
             # Samplers in their own set, so heaps of any size share one layout (P94);
             # SV_VertexID without the first vertex or vertex offset, SV_InstanceID
             # without the first instance, as D3D12 (P117); stage values numbered by
-            # semantic name (P101 (5)).
+            # semantic name (P101 (5)); lanes rejoin as the source shows (P127).
             set(spirv_rules -fvk-bind-sampler-heap 0 1 -fvk-support-nonzero-base-vertex
-                -fvk-support-nonzero-base-instance -fvk-stage-io-order=alpha)
+                -fvk-support-nonzero-base-instance -fvk-stage-io-order=alpha
+                -fspv-enable-maximal-reconvergence)
             # Every file the source includes, the user's too: DXC lists them
             # (-M -MF, which compiles nothing) once per output, since __spirv__
             # can change the includes, into one depfile naming the .spv.

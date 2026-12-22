@@ -115,6 +115,7 @@ struct DeviceFeatures {
 #ifdef VK_KHR_maintenance11
     VkPhysicalDeviceMaintenance11FeaturesKHR maintenance11{};
 #endif
+    VkPhysicalDeviceShaderMaximalReconvergenceFeaturesKHR maximalReconvergence{}; // lanes rejoin as written (P127)
     VkPhysicalDeviceFaultFeaturesEXT fault{};
     VkPhysicalDeviceMutableDescriptorTypeFeaturesEXT mutableDescriptor{}; // descriptor heaps (P94)
     VkPhysicalDeviceDeviceGeneratedCommandsFeaturesEXT generatedCommands{}; // indirect Level 2 (P48)

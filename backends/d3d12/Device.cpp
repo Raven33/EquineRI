@@ -273,6 +273,7 @@ Device createDevice(const DeviceDesc &desc, const NativeDeviceAdditions &additio
         .barycentrics = barycentrics,
         .computeDerivatives = true, // shader model 6.6, which RI requires
         .signedRemainder = true,    // DXIL srem is defined for negative operands
+        .maximalReconvergence = false, // HLSL and DXIL leave it to the driver (P127)
         .accelerationStructureScratchAlignment = D3D12_RAYTRACING_ACCELERATION_STRUCTURE_BYTE_ALIGNMENT,
         .depthResolveModes = state->depthResolveModes,
         .stencilResolveModes = state->stencilResolveModes,

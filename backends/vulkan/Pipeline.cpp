@@ -471,7 +471,35 @@ std::vector<uint32> decoratePerPrimitiveInputs(Bytecode pixel, const std::vector
 }
 } // namespace spirv
 
+// The SPIR-V without its request for maximal reconvergence (P127), for a GPU that lacks it:
+// the compile rule asks for it in every shader, and Vulkan refuses the request there.
+std::vector<uint32> withoutMaximalReconvergence(Bytecode bytecode) {
+    std::vector<uint32> words(bytecode.size() / sizeof(uint32));
+    std::memcpy(words.data(), bytecode.data(), words.size() * sizeof(uint32));
+    constexpr size_t kHeaderWords = 5;
+    std::vector<uint32> out(words.begin(), words.begin() + static_cast<std::ptrdiff_t>(std::min(kHeaderWords, words.size())));
+    for (size_t at = kHeaderWords; at < words.size();) {
+        const uint32 op = words[at] & 0xFFFFu;
+        const size_t count = std::max<size_t>(words[at] >> 16, 1);
+        const size_t end = std::min(at + count, words.size());
+        const bool mode = op == SpvOpExecutionMode && count >= 3 && words[at + 2] == SpvExecutionModeMaximallyReconvergesKHR;
+        const bool extension = op == SpvOpExtension &&
+                               std::string_view(reinterpret_cast<const char *>(&words[at + 1]), (end - at - 1) * sizeof(uint32))
+                                   .starts_with("SPV_KHR_maximal_reconvergence");
+        if (!mode && !extension) {
+            out.insert(out.end(), words.begin() + static_cast<std::ptrdiff_t>(at), words.begin() + static_cast<std::ptrdiff_t>(end));
+        }
+        at = end;
+    }
+    return out;
+}
+
 VkShaderModule createModule(DeviceState &state, Bytecode bytecode) {
+    std::vector<uint32> stripped;
+    if (!state.maximalReconvergence) {
+        stripped = withoutMaximalReconvergence(bytecode);
+        bytecode = std::as_bytes(std::span(stripped));
+    }
     const VkShaderModuleCreateInfo moduleInfo{
         .sType = VK_STRUCTURE_TYPE_SHADER_MODULE_CREATE_INFO,
         .codeSize = bytecode.size(),

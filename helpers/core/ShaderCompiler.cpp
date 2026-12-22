@@ -100,7 +100,8 @@ CompiledShader compileShader(ShaderCompiler &compiler, const ShaderSource &sourc
     // than declaration order.
     args.insert(args.end(), {L"-spirv", L"-fspv-target-env=vulkan1.3", L"-fvk-use-dx-layout", L"-fvk-bind-sampler-heap",
                              L"0", L"1", L"-fvk-support-nonzero-base-vertex",
-                             L"-fvk-support-nonzero-base-instance", L"-fvk-stage-io-order=alpha"});
+                             L"-fvk-support-nonzero-base-instance", L"-fvk-stage-io-order=alpha",
+                             L"-fspv-enable-maximal-reconvergence"}); // P127
     // Vulkan pipelines look up "main" (P29): another entry keeps its HLSL name
     // in the source and is called "main" in the SPIR-V, as DXIL needs no name.
     if (!source.profile.starts_with("lib_") && source.entry != "main") {
